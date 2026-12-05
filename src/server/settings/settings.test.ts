@@ -143,3 +143,72 @@ describe("cross-site guard", () => {
     ).toBeNull();
   });
 });
+
+describe("unsubscribe without a public address", () => {
+  it("uses a mailto link on this computer and a web link with a public address", async () => {
+    const { unsubscribeUrl } = await import("@/server/mailgun.server");
+    vi.stubEnv("PUBLIC_APP_URL", "http://127.0.0.1:5123");
+    expect(unsubscribeUrl("org", "a@b.com", "me@shop.com")).toBe(
+      "mailto:me@shop.com?subject=unsubscribe",
+    );
+    vi.stubEnv("PUBLIC_APP_URL", "https://crm.example.com");
+    expect(unsubscribeUrl("org", "a@b.com", "me@shop.com")).toMatch(
+      /^https:\/\/crm\.example\.com\/unsubscribe\?token=/,
+    );
+  });
+
+  it("spots unsubscribe replies but not quoted footers", async () => {
+    const { isUnsubscribeRequest } = await import("@/server/mailgun.server");
+    expect(isUnsubscribeRequest("Re: unsubscribe", "")).toBe(true);
+    expect(isUnsubscribeRequest("Re: Samples", "Unsubscribe\n\nOn Mon, Dec 1 Bob wrote:")).toBe(
+      true,
+    );
+    expect(isUnsubscribeRequest("Re: Samples", "Please remove me from your list")).toBe(true);
+    expect(
+      isUnsubscribeRequest(
+        "Re: Samples",
+        'Sounds great, send pricing.\n\nOn Mon Bob wrote:\n> Don\'t want to hear from us? Reply "unsubscribe".',
+      ),
+    ).toBe(false);
+  });
+});
+
+describe("Gmail sign-in", () => {
+  it("builds a PKCE sign-in link back to this app's loopback address", async () => {
+    const { setSetting, SETTING_KEYS } = await import("./settings.server");
+    const { buildAuthUrl } = await import("@/server/gmail-oauth.server");
+    await setSetting(SETTING_KEYS.googleClientId, "123-abc.apps.googleusercontent.com");
+    await setSetting(SETTING_KEYS.googleClientSecret, "test-secret");
+    const url = new URL(await buildAuthUrl("http://localhost:5123"));
+    expect(url.origin).toBe("https://accounts.google.com");
+    expect(url.searchParams.get("redirect_uri")).toBe(
+      "http://127.0.0.1:5123/api/google-oauth-callback",
+    );
+    expect(url.searchParams.get("code_challenge_method")).toBe("S256");
+    expect(url.searchParams.get("access_type")).toBe("offline");
+    expect(url.searchParams.get("scope")).toContain("gmail.send");
+    await expect(buildAuthUrl("https://evil.example")).rejects.toThrow(/desktop app/);
+  });
+
+  it("swaps the account id for an access token when calling Gmail", async () => {
+    const { setSetting } = await import("./settings.server");
+    const { gmailFetch } = await import("@/server/gmail-oauth.server");
+    await setSetting(
+      "gmail.token.me@shop.com",
+      JSON.stringify({
+        email: "me@shop.com",
+        refresh_token: "r",
+        access_token: "fresh-token",
+        expires_at: Date.now() + 3_600_000,
+      }),
+    );
+    const fetchMock = vi.fn(async (_u: string | URL, _i?: RequestInit) => Response.json({}));
+    vi.stubGlobal("fetch", fetchMock);
+    await gmailFetch("https://gmail.googleapis.com/gmail/v1/users/me/profile", {
+      headers: { "X-Connection-Api-Key": "me@shop.com" },
+    });
+    const headers = new Headers(fetchMock.mock.calls[0][1]?.headers);
+    expect(headers.get("authorization")).toBe("Bearer fresh-token");
+    expect(headers.get("x-connection-api-key")).toBeNull();
+  });
+});

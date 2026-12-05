@@ -84,7 +84,6 @@ function setup(
     }),
   }));
   vi.stubGlobal("fetch", fetchMock);
-  vi.stubEnv("LOVABLE_API_KEY", "test-only");
   vi.stubEnv("GOOGLE_MAPS_API_KEY", "test-only");
   const invokeSearch = () =>
     (searchBusinesses as unknown as (a: unknown) => Promise<unknown>)({

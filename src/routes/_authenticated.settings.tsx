@@ -16,13 +16,12 @@ import {
   Activity,
 } from "lucide-react";
 import { getMyContext } from "@/lib/crm.functions";
-import { getGmailAccounts } from "@/lib/gmail.functions";
 import {
   startGmailConnect,
-  saveGmailConnection,
   listConnectedGmailAccounts,
   disconnectGmailAccount,
 } from "@/lib/gmail-connect.functions";
+import { GoogleOAuthClientForm } from "@/components/app/GoogleOAuthClientForm";
 import {
   getSendingStatus,
   upsertSendingIdentity,
@@ -38,7 +37,6 @@ import {
   removeEmailProviderKey,
   sendProviderTestEmail,
 } from "@/lib/email-providers.functions";
-import { connectAppUser } from "@/integrations/lovable/appUserConnectorClient";
 import { useAuth } from "@/lib/auth";
 import { useSendFrom, setSendFrom } from "@/lib/send-from-store";
 import { ConnectionsCard } from "@/components/app/ConnectionsCard";
@@ -69,16 +67,12 @@ export const Route = createFileRoute("/_authenticated/settings")({
   component: SettingsPage,
 });
 
-const GATEWAY_BASE_URL = "https://connector-gateway.lovable.dev";
-
 function SettingsPage() {
   const { user } = useAuth();
   const qc = useQueryClient();
   const fetchContext = useServerFn(getMyContext);
-  const fetchAccounts = useServerFn(getGmailAccounts);
   const fetchConnected = useServerFn(listConnectedGmailAccounts);
   const startConnect = useServerFn(startGmailConnect);
-  const saveConnection = useServerFn(saveGmailConnection);
   const disconnect = useServerFn(disconnectGmailAccount);
   const [connecting, setConnecting] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -87,56 +81,46 @@ function SettingsPage() {
     queryKey: ["my-context"],
     queryFn: () => fetchContext(),
   });
-  const { data: accounts, isLoading: loadingAccounts } = useQuery({
-    queryKey: ["gmail-accounts"],
-    queryFn: () => fetchAccounts(),
-  });
   const { data: connected, isLoading: loadingConnected } = useQuery({
     queryKey: ["connected-gmail"],
     queryFn: () => fetchConnected(),
+    // Sign-in finishes in the user's browser; pick it up when they come back.
+    refetchOnWindowFocus: true,
+    refetchInterval: connecting ? 3000 : false,
   });
 
   const sendFrom = useSendFrom();
-  // Prefer user-connected inboxes; fall back to workspace-provisioned ones.
-  const inboxes = [
-    ...(connected ?? []).map((c) => ({
-      id: c.id,
-      email: c.email ?? "Connected Gmail",
-      source: "user" as const,
-    })),
-    ...(accounts ?? []).map((a) => ({
-      id: a.id,
-      email: a.email,
-      source: "workspace" as const,
-    })),
-  ];
+  const inboxes = (connected ?? []).map((c) => ({
+    id: c.id,
+    email: c.email ?? "Connected Gmail",
+    source: "user" as const,
+  }));
   const activeFrom = sendFrom ?? inboxes[0]?.id ?? null;
   const org = context?.orgs?.[0];
 
+  // Sign-in happens in the user's normal browser (Google blocks sign-in inside
+  // embedded app windows); the account list refreshes while we wait.
   const handleConnect = async () => {
-    setConnecting(true);
     try {
-      const result = await connectAppUser({
-        connectorId: "google_mail",
-        gatewayBaseUrl: GATEWAY_BASE_URL,
-        start: (targetOrigin) => startConnect({ data: targetOrigin }),
-      });
-      if (!result.success) {
-        toast.error(result.error ?? "Sign in was cancelled.");
-        return;
-      }
-      if (!result.connectionAPIKey) {
-        toast.message("Connected, but no offline access was granted.");
-        return;
-      }
-      const saved = await saveConnection({ data: { connectionAPIKey: result.connectionAPIKey } });
-      toast.success(`Connected ${saved.email ?? "Gmail inbox"}.`);
-      qc.invalidateQueries({ queryKey: ["connected-gmail"] });
-      qc.invalidateQueries({ queryKey: ["gmail-accounts"] });
+      const { authorizationUrl } = await startConnect({ data: window.location.origin });
+      setConnecting(true);
+      window.open(authorizationUrl, "_blank", "noopener");
+      toast.message("Finish signing in with Google in your browser, then come back here.");
+      const before = connected?.length ?? 0;
+      const started = Date.now();
+      const timer = window.setInterval(async () => {
+        const list = await fetchConnected().catch(() => null);
+        if ((list && list.length > before) || Date.now() - started > 5 * 60_000) {
+          window.clearInterval(timer);
+          setConnecting(false);
+          qc.invalidateQueries({ queryKey: ["connected-gmail"] });
+          qc.invalidateQueries({ queryKey: ["gmail-accounts"] });
+          if (list && list.length > before) toast.success("Gmail connected.");
+        }
+      }, 2500);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Failed to connect Gmail.");
-    } finally {
       setConnecting(false);
+      toast.error(e instanceof Error ? e.message : "Failed to connect Gmail.");
     }
   };
 
@@ -184,6 +168,7 @@ function SettingsPage() {
               Connect any Gmail inbox to send outreach and sync replies. Click "Use this" to pick
               the default sending inbox.
             </p>
+            <GoogleOAuthClientForm />
             <Button
               variant="hero"
               size="sm"
@@ -192,10 +177,10 @@ function SettingsPage() {
               disabled={connecting}
             >
               <Plus className="h-4 w-4" />
-              {connecting ? "Opening Google…" : "Connect a new Gmail inbox"}
+              {connecting ? "Waiting for Google sign-in…" : "Connect a new Gmail inbox"}
             </Button>
 
-            {loadingAccounts || loadingConnected ? (
+            {loadingConnected ? (
               <Skeleton className="mt-3 h-16 rounded-xl" />
             ) : inboxes.length === 0 ? (
               <p className="mt-3 rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">

@@ -21,6 +21,10 @@ vi.mock("@/lib/blocklist", () => ({ isBlockedEmail: () => false }));
 vi.mock("@/server/send-guard.server", () => ({ assertCanSend: vi.fn() }));
 vi.mock("@/server/transports.server", () => ({
   sendOutreachEmail: mocks.send,
+  providerReadiness: async () => ({
+    mailgun: { byo_key: true, gateway: false },
+    resend: { byo_key: false, gateway: false },
+  }),
 }));
 vi.mock("@/server/mailgun.server", () => ({
   normEmail: (v: string) => v.trim().toLowerCase(),
@@ -29,7 +33,7 @@ vi.mock("@/server/mailgun.server", () => ({
   isRoleAddress: () => false,
   warmupCap: () => 25,
   pacingGapMs: () => 300000,
-  mailgunCreds: () => ({}),
+  unsubscribeUrl: () => "https://example.com/unsubscribe?token=test",
 }));
 import { getSendingStatus, sendColdEmail } from "./mailgun.functions";
 import { logActivity } from "@/lib/activity";

@@ -2,20 +2,14 @@
 // Pluggable outreach email transports.
 //
 // One entry point — sendOutreachEmail() — picks the right provider for the
-// sending identity, using the workspace's own (encrypted) API key when one is
-// stored, and falling back to the Lovable connector gateway otherwise.
+// sending identity, using the user's own (encrypted) Mailgun or Resend key
+// from Settings → Email sending.
 //
 // Server-only: never import this from a component.
 // ---------------------------------------------------------------------------
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import {
-  GATEWAY_URL as MAILGUN_GATEWAY,
-  mailgunCreds,
-  renderHtml,
-  textWithFooter,
-  type Identity,
-} from "./mailgun.server";
+import { renderHtml, textWithFooter, type Identity } from "./mailgun.server";
 import { decryptConnectionKey } from "./connectionKeyCrypto.server";
 
 export type Provider = "mailgun" | "resend";
@@ -68,38 +62,25 @@ async function sendViaMailgun(
     text: textWithFooter(args.body, args.unsubUrl),
     html: renderHtml(args.body, args.unsubUrl),
     "h:List-Unsubscribe": `<${args.unsubUrl}>`,
-    "h:List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
     "o:tracking-clicks": "no",
     "o:tracking-opens": "yes",
   });
+  // One-click unsubscribe (RFC 8058) only applies to web links.
+  if (!args.unsubUrl.startsWith("mailto:"))
+    form.set("h:List-Unsubscribe-Post", "List-Unsubscribe=One-Click");
   if (args.identity.reply_to) form.set("h:Reply-To", args.identity.reply_to);
   for (const [k, v] of Object.entries(args.vars)) form.append(`v:${k}`, v);
 
-  let url: string;
-  let headers: Record<string, string>;
-
-  if (byoKey) {
-    const base =
-      byoKey.region === "eu" ? "https://api.eu.mailgun.net/v3" : "https://api.mailgun.net/v3";
-    url = `${base}/${args.identity.domain}/messages`;
-    headers = {
-      "Content-Type": "application/x-www-form-urlencoded",
-      Authorization: `Basic ${Buffer.from(`api:${byoKey.apiKey}`).toString("base64")}`,
-    };
-  } else {
-    const creds = mailgunCreds();
-    if (!creds) {
-      throw new Error(
-        "Mailgun isn't set up yet. Add a Mailgun API key in Settings → Email sending.",
-      );
-    }
-    url = `${MAILGUN_GATEWAY}/${args.identity.domain}/messages`;
-    headers = {
-      "Content-Type": "application/x-www-form-urlencoded",
-      Authorization: `Bearer ${creds.lovableKey}`,
-      "X-Connection-Api-Key": creds.connKey,
-    };
+  if (!byoKey) {
+    throw new Error("Mailgun isn't set up yet. Add a Mailgun API key in Settings → Email sending.");
   }
+  const base =
+    byoKey.region === "eu" ? "https://api.eu.mailgun.net/v3" : "https://api.mailgun.net/v3";
+  const url = `${base}/${args.identity.domain}/messages`;
+  const headers = {
+    "Content-Type": "application/x-www-form-urlencoded",
+    Authorization: `Basic ${Buffer.from(`api:${byoKey.apiKey}`).toString("base64")}`,
+  };
 
   const res = await fetch(url, { method: "POST", headers, body: form });
   if (!res.ok) {
@@ -129,7 +110,9 @@ async function sendViaResend(
     html: renderHtml(args.body, args.unsubUrl),
     headers: {
       "List-Unsubscribe": `<${args.unsubUrl}>`,
-      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+      ...(args.unsubUrl.startsWith("mailto:")
+        ? {}
+        : { "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }),
     },
     tags: Object.entries(args.vars)
       .filter(([, v]) => !!v)
@@ -173,7 +156,7 @@ export async function providerReadiness(supabase: SupabaseClient, orgId: string)
     getProviderKey(supabase, orgId, "resend"),
   ]);
   return {
-    mailgun: { byo_key: !!mg, gateway: !!mailgunCreds() },
+    mailgun: { byo_key: !!mg, gateway: false },
     resend: { byo_key: !!rs, gateway: !!process.env.RESEND_API_KEY },
   };
 }

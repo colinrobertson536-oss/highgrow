@@ -8,7 +8,8 @@ function km(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
   const r = (x: number) => (x * Math.PI) / 180;
   const dLat = r(b.lat - a.lat);
   const dLng = r(b.lng - a.lng);
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLng / 2) ** 2;
+  const h =
+    Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLng / 2) ** 2;
   return 12742 * Math.asin(Math.sqrt(h));
 }
 
@@ -36,7 +37,9 @@ export async function buildScorecard(supabase: SupabaseClient, orgId: string) {
   const week = rows.filter((r) => +new Date(r.created_at) >= weekAgo);
   const count = (a: string) => week.filter((r) => r.action === a).length;
 
-  const days = new Set(rows.filter((r) => r.action !== "email_replied").map((r) => dayKey(new Date(r.created_at))));
+  const days = new Set(
+    rows.filter((r) => r.action !== "email_replied").map((r) => dayKey(new Date(r.created_at))),
+  );
   let streak = 0;
   const d = new Date();
   if (!days.has(dayKey(d))) d.setUTCDate(d.getUTCDate() - 1);
@@ -47,9 +50,16 @@ export async function buildScorecard(supabase: SupabaseClient, orgId: string) {
 
   const all = leads ?? [];
   const meetings = all.filter((l) => l.status === "meeting_scheduled").length;
-  const newCustomers = all.filter((l) => l.status === "customer" && +new Date(l.updated_at) >= weekAgo);
+  const newCustomers = all.filter(
+    (l) => l.status === "customer" && +new Date(l.updated_at) >= weekAgo,
+  );
   const nearest = all
-    .filter((l) => (l.status === "new_lead" || l.status === "researching") && l.latitude != null && l.longitude != null)
+    .filter(
+      (l) =>
+        (l.status === "new_lead" || l.status === "researching") &&
+        l.latitude != null &&
+        l.longitude != null,
+    )
     .map((l) => ({ l, dist: km(HOME, { lat: l.latitude!, lng: l.longitude! }) }))
     .sort((a, b) => a.dist - b.dist)
     .slice(0, 5);
@@ -66,16 +76,22 @@ export async function buildScorecard(supabase: SupabaseClient, orgId: string) {
     "",
     "Start the week with these 5 nearby stores you haven't contacted:",
     ...(nearest.length
-      ? nearest.map(({ l, dist }, i) => `${i + 1}. ${l.business_name} (${[l.city, l.state].filter(Boolean).join(", ")}, ${Math.round(dist * 0.621)} mi)${l.phone ? ` ${l.phone}` : ""}`)
+      ? nearest.map(
+          ({ l, dist }, i) =>
+            `${i + 1}. ${l.business_name} (${[l.city, l.state].filter(Boolean).join(", ")}, ${Math.round(dist * 0.621)} mi)${l.phone ? ` ${l.phone}` : ""}`,
+        )
       : ["None left nearby. Try Discover for new ones."]),
     "",
     streak === 0 ? "One email or call today restarts your streak." : "Keep the streak going today.",
   ];
-  return { subject: `Your week: ${count("email_sent")} emails, ${count("email_replied")} replies, ${streak}-day streak`, body: lines.join("\n") };
+  return {
+    subject: `Your week: ${count("email_sent")} emails, ${count("email_replied")} replies, ${streak}-day streak`,
+    body: lines.join("\n"),
+  };
 }
 
 export async function sendScorecard(supabase: SupabaseClient, orgId: string, to: string) {
-  const { makeUnsubToken, appOrigin } = await import("@/server/mailgun.server");
+  const { unsubscribeUrl } = await import("@/server/mailgun.server");
   const { sendOutreachEmail } = await import("@/server/transports.server");
   const { data: idents } = await supabase
     .from("sending_identities")
@@ -85,9 +101,10 @@ export async function sendScorecard(supabase: SupabaseClient, orgId: string, to:
     .order("created_at", { ascending: true })
     .limit(1);
   const identity = idents?.[0];
-  if (!identity) throw new Error("No sending identity configured. Add one in Settings → Sending domains.");
+  if (!identity)
+    throw new Error("No sending identity configured. Add one in Settings → Sending domains.");
   const { subject, body } = await buildScorecard(supabase, orgId);
-  const unsubUrl = `${appOrigin()}/unsubscribe?token=${makeUnsubToken(orgId, to.toLowerCase())}`;
+  const unsubUrl = unsubscribeUrl(orgId, to, identity.reply_to || identity.from_email);
   await sendOutreachEmail(supabase, orgId, {
     identity,
     to,

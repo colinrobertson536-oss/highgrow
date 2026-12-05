@@ -73,9 +73,9 @@ export const sendProviderTestEmail = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => testSchema.parse(data))
   .handler(async ({ data, context }) => {
     const { sendOutreachEmail } = await import("@/server/transports.server");
-    const { makeUnsubToken, appOrigin, normEmail } = await import("@/server/mailgun.server");
+    const { unsubscribeUrl, normEmail } = await import("@/server/mailgun.server");
     const target = normEmail(data.to);
-    const unsubUrl = `${appOrigin()}/unsubscribe?token=${makeUnsubToken(data.org_id, target)}`;
+    const unsubUrl = unsubscribeUrl(data.org_id, target, data.from_email);
     const domain = data.domain ?? data.from_email.split("@")[1];
     const { messageId, provider } = await sendOutreachEmail(context.supabase, data.org_id, {
       identity: {

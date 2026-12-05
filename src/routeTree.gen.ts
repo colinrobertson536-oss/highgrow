@@ -24,6 +24,7 @@ import { Route as AuthenticatedPipelineRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated.settings'
 import { Route as AuthenticatedSocialRouteImport } from './routes/_authenticated.social'
 import { Route as AuthenticatedTasksRouteImport } from './routes/_authenticated.tasks'
+import { Route as ApiGoogleOauthCallbackRouteImport } from './routes/api/google-oauth-callback'
 import { Route as ApiLocalDbRouteImport } from './routes/api/local-db'
 import { Route as ApiLocalStorageRouteImport } from './routes/api/local-storage'
 import { Route as AuthenticatedLeadsLeadIdRouteImport } from './routes/_authenticated.leads.$leadId'
@@ -105,6 +106,11 @@ const AuthenticatedTasksRoute = AuthenticatedTasksRouteImport.update({
   path: '/tasks',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const ApiGoogleOauthCallbackRoute = ApiGoogleOauthCallbackRouteImport.update({
+  id: '/api/google-oauth-callback',
+  path: '/api/google-oauth-callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiLocalDbRoute = ApiLocalDbRouteImport.update({
   id: '/api/local-db',
   path: '/api/local-db',
@@ -153,6 +159,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/social': typeof AuthenticatedSocialRoute
   '/tasks': typeof AuthenticatedTasksRoute
+  '/api/google-oauth-callback': typeof ApiGoogleOauthCallbackRoute
   '/api/local-db': typeof ApiLocalDbRoute
   '/api/local-storage': typeof ApiLocalStorageRoute
   '/leads/$leadId': typeof AuthenticatedLeadsLeadIdRoute
@@ -175,6 +182,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/social': typeof AuthenticatedSocialRoute
   '/tasks': typeof AuthenticatedTasksRoute
+  '/api/google-oauth-callback': typeof ApiGoogleOauthCallbackRoute
   '/api/local-db': typeof ApiLocalDbRoute
   '/api/local-storage': typeof ApiLocalStorageRoute
   '/leads/$leadId': typeof AuthenticatedLeadsLeadIdRoute
@@ -199,6 +207,7 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/social': typeof AuthenticatedSocialRoute
   '/_authenticated/tasks': typeof AuthenticatedTasksRoute
+  '/api/google-oauth-callback': typeof ApiGoogleOauthCallbackRoute
   '/api/local-db': typeof ApiLocalDbRoute
   '/api/local-storage': typeof ApiLocalStorageRoute
   '/_authenticated/leads/$leadId': typeof AuthenticatedLeadsLeadIdRoute
@@ -223,6 +232,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/social'
     | '/tasks'
+    | '/api/google-oauth-callback'
     | '/api/local-db'
     | '/api/local-storage'
     | '/leads/$leadId'
@@ -245,6 +255,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/social'
     | '/tasks'
+    | '/api/google-oauth-callback'
     | '/api/local-db'
     | '/api/local-storage'
     | '/leads/$leadId'
@@ -268,6 +279,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/_authenticated/social'
     | '/_authenticated/tasks'
+    | '/api/google-oauth-callback'
     | '/api/local-db'
     | '/api/local-storage'
     | '/_authenticated/leads/$leadId'
@@ -282,6 +294,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   UnsubscribeRoute: typeof UnsubscribeRoute
+  ApiGoogleOauthCallbackRoute: typeof ApiGoogleOauthCallbackRoute
   ApiLocalDbRoute: typeof ApiLocalDbRoute
   ApiLocalStorageRoute: typeof ApiLocalStorageRoute
   ApiPublicMailgunWebhookRoute: typeof ApiPublicMailgunWebhookRoute
@@ -396,6 +409,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTasksRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/api/google-oauth-callback': {
+      id: '/api/google-oauth-callback'
+      path: '/api/google-oauth-callback'
+      fullPath: '/api/google-oauth-callback'
+      preLoaderRoute: typeof ApiGoogleOauthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/local-db': {
       id: '/api/local-db'
       path: '/api/local-db'
@@ -488,6 +508,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   UnsubscribeRoute: UnsubscribeRoute,
+  ApiGoogleOauthCallbackRoute: ApiGoogleOauthCallbackRoute,
   ApiLocalDbRoute: ApiLocalDbRoute,
   ApiLocalStorageRoute: ApiLocalStorageRoute,
   ApiPublicMailgunWebhookRoute: ApiPublicMailgunWebhookRoute,

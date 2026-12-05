@@ -3,22 +3,23 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logActivity } from "@/lib/activity";
 
-const GATEWAY_URL = "https://connector-gateway.lovable.dev/google_mail/gmail/v1";
+const GATEWAY_URL = "https://gmail.googleapis.com/gmail/v1";
 
-// ---- Enumerate every connected Gmail inbox (primary + additional) ----
-// Additional team inboxes connected through the connector are exposed as
-// GOOGLE_MAIL_API_KEY_2, _3, ... alongside the primary GOOGLE_MAIL_API_KEY.
-function gmailKeys(): { id: string; key: string }[] {
-  const out: { id: string; key: string }[] = [];
-  const primary = process.env.GOOGLE_MAIL_API_KEY;
-  if (primary) out.push({ id: "GOOGLE_MAIL_API_KEY", key: primary });
-  // Additional inboxes are exposed as GOOGLE_MAIL_API_KEY_1, _2, ...
-  for (let i = 1; i <= 10; i++) {
-    const k = process.env[`GOOGLE_MAIL_API_KEY_${i}`];
-    if (k) out.push({ id: `GOOGLE_MAIL_API_KEY_${i}`, key: k });
-  }
-  return out;
+// ---- Enumerate every connected Gmail inbox ----
+// Inboxes are connected in Settings with the user's own Google OAuth client.
+// `key` is the account id; gmailFetch() swaps it for a fresh access token.
+async function gmailKeys(): Promise<{ id: string; key: string }[]> {
+  const { listGmailAccounts } = await import("@/server/gmail-oauth.server");
+  return (await listGmailAccounts()).map((a) => ({ id: a.id, key: a.id }));
 }
+
+async function gmailFetch(input: string | URL, init?: RequestInit): Promise<Response> {
+  const { gmailFetch: run } = await import("@/server/gmail-oauth.server");
+  return run(input, init);
+}
+
+/** Marker that Gmail is handled locally (the hosted version needed a gateway key here). */
+const GMAIL_LOCAL_AUTH = "local-oauth";
 
 function base64Url(input: string): string {
   const bytes = new TextEncoder().encode(input);
@@ -73,13 +74,12 @@ function buildRawEmail(opts: { to: string; subject: string; body: string }): str
 }
 
 async function fetchProfile(
-  lovableKey: string,
+  gmailAuth: string,
   gmailKey: string,
 ): Promise<{ email: string | null; error: string | null }> {
   try {
-    const res = await fetch(`${GATEWAY_URL}/users/me/profile`, {
+    const res = await gmailFetch(`${GATEWAY_URL}/users/me/profile`, {
       headers: {
-        Authorization: `Bearer ${lovableKey}`,
         "X-Connection-Api-Key": gmailKey,
       },
     });
@@ -107,13 +107,12 @@ async function fetchProfile(
 export const getGmailAccounts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async () => {
-    const lovableKey = process.env.LOVABLE_API_KEY;
-    if (!lovableKey)
-      return [] as { id: string; email: string; ok: boolean; error: string | null }[];
-    const keys = gmailKeys();
+    const gmailAuth = GMAIL_LOCAL_AUTH;
+    if (!gmailAuth) return [] as { id: string; email: string; ok: boolean; error: string | null }[];
+    const keys = await gmailKeys();
     const accounts = await Promise.all(
       keys.map(async (k) => {
-        const p = await fetchProfile(lovableKey, k.key);
+        const p = await fetchProfile(gmailAuth, k.key);
         return {
           id: k.id,
           email: p.email ?? "Connected inbox",
@@ -164,9 +163,9 @@ export const sendGmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => sendSchema.parse(data))
   .handler(async ({ context, data }) => {
-    const lovableKey = process.env.LOVABLE_API_KEY;
-    const keys = gmailKeys();
-    if (!lovableKey || keys.length === 0) {
+    const gmailAuth = GMAIL_LOCAL_AUTH;
+    const keys = await gmailKeys();
+    if (!gmailAuth || keys.length === 0) {
       throw new Error("Gmail is not connected. Connect Gmail to send emails.");
     }
 
@@ -211,10 +210,9 @@ export const sendGmail = createServerFn({ method: "POST" })
       body: data.body,
     });
 
-    const res = await fetch(`${GATEWAY_URL}/users/me/messages/send`, {
+    const res = await gmailFetch(`${GATEWAY_URL}/users/me/messages/send`, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${lovableKey}`,
         "X-Connection-Api-Key": chosen.key,
         "Content-Type": "application/json",
       },
@@ -431,9 +429,9 @@ function collectText(part: GmailPart | undefined): string {
 export const getUpcomingMeetings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<DetectedMeeting[]> => {
-    const lovableKey = process.env.LOVABLE_API_KEY;
-    const keys = gmailKeys();
-    if (!lovableKey || keys.length === 0) return [];
+    const gmailAuth = GMAIL_LOCAL_AUTH;
+    const keys = await gmailKeys();
+    if (!gmailAuth || keys.length === 0) return [];
 
     // Load leads once so we can link an invite to a matching lead by email/domain.
     const { data: leadRows } = await context.supabase
@@ -462,16 +460,15 @@ export const getUpcomingMeetings = createServerFn({ method: "GET" })
     const results: DetectedMeeting[] = [];
 
     for (const acct of keys) {
-      const accountEmail = (await fetchProfile(lovableKey, acct.key)).email ?? "Connected inbox";
+      const accountEmail = (await fetchProfile(gmailAuth, acct.key)).email ?? "Connected inbox";
       let listRes: Response;
       try {
-        listRes = await fetch(
+        listRes = await gmailFetch(
           `${GATEWAY_URL}/users/me/messages?maxResults=25&q=${encodeURIComponent(
             "meet.google.com newer_than:45d",
           )}`,
           {
             headers: {
-              Authorization: `Bearer ${lovableKey}`,
               "X-Connection-Api-Key": acct.key,
             },
           },
@@ -486,9 +483,8 @@ export const getUpcomingMeetings = createServerFn({ method: "GET" })
       const messages = await Promise.all(
         ids.map(async (id) => {
           try {
-            const r = await fetch(`${GATEWAY_URL}/users/me/messages/${id}?format=full`, {
+            const r = await gmailFetch(`${GATEWAY_URL}/users/me/messages/${id}?format=full`, {
               headers: {
-                Authorization: `Bearer ${lovableKey}`,
                 "X-Connection-Api-Key": acct.key,
               },
             });
@@ -734,7 +730,13 @@ export function isAutoReplyMessage(payload: unknown, bodyText: string): boolean 
       const value = String(h?.value ?? "").toLowerCase();
       if (!AUTO_REPLY_HEADER_NAMES.has(name)) continue;
       if (name === "precedence") {
-        if (value.includes("auto_reply") || value.includes("bulk") || value.includes("junk") || value.includes("list")) return true;
+        if (
+          value.includes("auto_reply") ||
+          value.includes("bulk") ||
+          value.includes("junk") ||
+          value.includes("list")
+        )
+          return true;
       } else if (name === "auto-submitted") {
         if (value && value !== "no") return true;
       } else {
@@ -826,9 +828,9 @@ export const scanEmailReplies = createServerFn({ method: "POST" })
       negotiations: number;
       auto_replies: number;
     }> => {
-      const lovableKey = process.env.LOVABLE_API_KEY;
-      const keys = gmailKeys();
-      if (!lovableKey || keys.length === 0)
+      const gmailAuth = GMAIL_LOCAL_AUTH;
+      const keys = await gmailKeys();
+      if (!gmailAuth || keys.length === 0)
         return { scanned: 0, hits: [], bounced: 0, negotiations: 0, auto_replies: 0 };
 
       const { supabase, userId } = context;
@@ -859,7 +861,8 @@ export const scanEmailReplies = createServerFn({ method: "POST" })
         leads.push(...rows);
         if (rows.length < PAGE) break;
       }
-      if (leads.length === 0) return { scanned: 0, hits: [], bounced: 0, negotiations: 0, auto_replies: 0 };
+      if (leads.length === 0)
+        return { scanned: 0, hits: [], bounced: 0, negotiations: 0, auto_replies: 0 };
 
       // Respect dismissed support messages and preserve explicitly handled replies.
       const ignored = new Set<string>();
@@ -906,9 +909,8 @@ export const scanEmailReplies = createServerFn({ method: "POST" })
             (pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : "");
           let listRes: Response;
           try {
-            listRes = await fetch(listUrl, {
+            listRes = await gmailFetch(listUrl, {
               headers: {
-                Authorization: `Bearer ${lovableKey}`,
                 "X-Connection-Api-Key": acct.key,
               },
             });
@@ -923,12 +925,11 @@ export const scanEmailReplies = createServerFn({ method: "POST" })
           const msgs = listJson.messages ?? [];
           for (const m of msgs) {
             try {
-              const mr = await fetch(
+              const mr = await gmailFetch(
                 `${GATEWAY_URL}/users/me/messages/${m.id}?format=metadata` +
                   `&metadataHeaders=Subject&metadataHeaders=X-Failed-Recipients&metadataHeaders=To`,
                 {
                   headers: {
-                    Authorization: `Bearer ${lovableKey}`,
                     "X-Connection-Api-Key": acct.key,
                   },
                 },
@@ -1001,7 +1002,7 @@ export const scanEmailReplies = createServerFn({ method: "POST" })
 
       // ============ Reply + negotiation detection ============
       const accountEmails = await Promise.all(
-        keys.map(async (k) => (await fetchProfile(lovableKey, k.key)).email),
+        keys.map(async (k) => (await fetchProfile(gmailAuth, k.key)).email),
       );
       const hits: ReplyHit[] = [];
       let negotiations = 0;
@@ -1017,13 +1018,12 @@ export const scanEmailReplies = createServerFn({ method: "POST" })
         for (let i = 0; i < keys.length && !found; i++) {
           const acct = keys[i];
           try {
-            const res = await fetch(
+            const res = await gmailFetch(
               `${GATEWAY_URL}/users/me/messages?maxResults=1&q=${encodeURIComponent(
                 `from:${email} newer_than:60d`,
               )}`,
               {
                 headers: {
-                  Authorization: `Bearer ${lovableKey}`,
                   "X-Connection-Api-Key": acct.key,
                 },
               },
@@ -1035,11 +1035,10 @@ export const scanEmailReplies = createServerFn({ method: "POST" })
 
             let when: string | null = null;
             try {
-              const mr = await fetch(
+              const mr = await gmailFetch(
                 `${GATEWAY_URL}/users/me/messages/${msgId}?format=metadata&metadataHeaders=Date`,
                 {
                   headers: {
-                    Authorization: `Bearer ${lovableKey}`,
                     "X-Connection-Api-Key": acct.key,
                   },
                 },
@@ -1067,13 +1066,16 @@ export const scanEmailReplies = createServerFn({ method: "POST" })
         // Grab the message body, detect auto-replies, and score negotiation keywords.
         let negotiationDetected = false;
         let autoReply = false;
+        let unsubscribeAsked = false;
         try {
-          const mr = await fetch(`${GATEWAY_URL}/users/me/messages/${found.msgId}?format=full`, {
-            headers: {
-              Authorization: `Bearer ${lovableKey}`,
-              "X-Connection-Api-Key": keys[found.keyIdx].key,
+          const mr = await gmailFetch(
+            `${GATEWAY_URL}/users/me/messages/${found.msgId}?format=full`,
+            {
+              headers: {
+                "X-Connection-Api-Key": keys[found.keyIdx].key,
+              },
             },
-          });
+          );
           if (mr.ok) {
             const mj = (await mr.json()) as {
               snippet?: string;
@@ -1081,6 +1083,13 @@ export const scanEmailReplies = createServerFn({ method: "POST" })
             };
             const bodyText = extractPlainText(mj.payload) || mj.snippet || "";
             autoReply = isAutoReplyMessage(mj.payload, bodyText);
+            const subjectHeader =
+              (
+                (mj.payload as { headers?: { name?: string; value?: string }[] } | undefined)
+                  ?.headers ?? []
+              ).find((h) => h.name?.toLowerCase() === "subject")?.value ?? "";
+            const { isUnsubscribeRequest } = await import("@/server/mailgun.server");
+            unsubscribeAsked = !autoReply && isUnsubscribeRequest(subjectHeader, bodyText);
             if (!autoReply) {
               const low = bodyText.toLowerCase();
               const strong = NEGOTIATION_STRONG.some((k) => low.includes(k));
@@ -1092,16 +1101,39 @@ export const scanEmailReplies = createServerFn({ method: "POST" })
           // negotiation detection is best-effort
         }
 
+        if (unsubscribeAsked) {
+          // CAN-SPAM: honor "unsubscribe" replies (the desktop app's emails ask
+          // recipients to reply instead of clicking a web link).
+          const { normEmail } = await import("@/server/mailgun.server");
+          await supabase.from("email_suppressions").upsert(
+            {
+              org_id: data.org_id,
+              email: normEmail(lead.email as string),
+              reason: "unsubscribe",
+              detail: "Replied asking to unsubscribe",
+            },
+            { onConflict: "org_id,email" },
+          );
+          await logActivity(supabase, {
+            org_id: data.org_id,
+            lead_id: lead.id,
+            actor_id: userId,
+            action: "email_unsubscribed",
+            detail: `${lead.email} replied "unsubscribe" — added to the do-not-email list`,
+          });
+          continue;
+        }
+
         if (autoReply) {
           autoReplies++;
           // Undo a previous false advance: if this lead was moved to
           // replied/negotiating by an earlier scan and the latest message is
           // an auto-reply, drop it back to "contacted".
-          if (!handled.has(lead.id) && (lead.status === "replied" || lead.status === "negotiating")) {
-            await supabase
-              .from("leads")
-              .update({ status: "contacted" })
-              .eq("id", lead.id);
+          if (
+            !handled.has(lead.id) &&
+            (lead.status === "replied" || lead.status === "negotiating")
+          ) {
+            await supabase.from("leads").update({ status: "contacted" }).eq("id", lead.id);
             await logActivity(supabase, {
               org_id: data.org_id,
               lead_id: lead.id,
@@ -1184,9 +1216,9 @@ export const getConversationWithLead = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ email: z.string().email() }).parse(d))
   .handler(async ({ data }) => {
-    const lovableKey = process.env.LOVABLE_API_KEY;
-    const keys = gmailKeys();
-    if (!lovableKey || keys.length === 0) return { messages: [] as ConversationMessage[] };
+    const gmailAuth = GMAIL_LOCAL_AUTH;
+    const keys = await gmailKeys();
+    if (!gmailAuth || keys.length === 0) return { messages: [] as ConversationMessage[] };
     const targetEmail = data.email.toLowerCase();
     const q = encodeURIComponent(`from:${data.email} OR to:${data.email}`);
     const messages: ConversationMessage[] = [];
@@ -1194,13 +1226,12 @@ export const getConversationWithLead = createServerFn({ method: "POST" })
     for (const { key } of keys) {
       let account = "";
       try {
-        account = (await fetchProfile(lovableKey, key)).email ?? "";
+        account = (await fetchProfile(gmailAuth, key)).email ?? "";
       } catch {
         // ignore profile lookup failure; message list still works
       }
-      const listRes = await fetch(`${GATEWAY_URL}/users/me/messages?q=${q}&maxResults=25`, {
+      const listRes = await gmailFetch(`${GATEWAY_URL}/users/me/messages?q=${q}&maxResults=25`, {
         headers: {
-          Authorization: `Bearer ${lovableKey}`,
           "X-Connection-Api-Key": key,
         },
       });
@@ -1208,11 +1239,10 @@ export const getConversationWithLead = createServerFn({ method: "POST" })
       const listJson = (await listRes.json()) as { messages?: { id: string }[] };
       const ids = (listJson.messages ?? []).slice(0, 25);
       for (const m of ids) {
-        const mres = await fetch(
+        const mres = await gmailFetch(
           `${GATEWAY_URL}/users/me/messages/${m.id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=Date`,
           {
             headers: {
-              Authorization: `Bearer ${lovableKey}`,
               "X-Connection-Api-Key": key,
             },
           },
@@ -1259,9 +1289,9 @@ export const syncSentFromGmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({ org_id: z.string().uuid() }).parse(data))
   .handler(async ({ context, data }): Promise<{ scanned: number; added: number }> => {
-    const lovableKey = process.env.LOVABLE_API_KEY;
-    const keys = gmailKeys();
-    if (!lovableKey || keys.length === 0) return { scanned: 0, added: 0 };
+    const gmailAuth = GMAIL_LOCAL_AUTH;
+    const keys = await gmailKeys();
+    if (!gmailAuth || keys.length === 0) return { scanned: 0, added: 0 };
 
     const { supabase, userId } = context;
 
@@ -1330,9 +1360,8 @@ export const syncSentFromGmail = createServerFn({ method: "POST" })
         url.searchParams.set("q", "in:sent newer_than:365d");
         url.searchParams.set("maxResults", "200");
         if (pageToken) url.searchParams.set("pageToken", pageToken);
-        const res = await fetch(url.toString(), {
+        const res = await gmailFetch(url.toString(), {
           headers: {
-            Authorization: `Bearer ${lovableKey}`,
             "X-Connection-Api-Key": key,
           },
         });
@@ -1344,11 +1373,10 @@ export const syncSentFromGmail = createServerFn({ method: "POST" })
         const ids = list.messages ?? [];
         for (const m of ids) {
           scanned++;
-          const mr = await fetch(
+          const mr = await gmailFetch(
             `${GATEWAY_URL}/users/me/messages/${m.id}?format=metadata&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=Date`,
             {
               headers: {
-                Authorization: `Bearer ${lovableKey}`,
                 "X-Connection-Api-Key": key,
               },
             },
@@ -1430,18 +1458,22 @@ export const getLatestReply = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ email: z.string().email().max(255) }).parse(d))
   .handler(async ({ data }) => {
-    const lovableKey = process.env.LOVABLE_API_KEY;
-    const keys = gmailKeys();
-    if (!lovableKey || keys.length === 0) return null;
+    const gmailAuth = GMAIL_LOCAL_AUTH;
+    const keys = await gmailKeys();
+    if (!gmailAuth || keys.length === 0) return null;
     const q = encodeURIComponent(`from:${data.email}`);
     let best: { subject: string; date: string; body: string; ts: number } | null = null;
     for (const { key } of keys) {
-      const headers = { Authorization: `Bearer ${lovableKey}`, "X-Connection-Api-Key": key };
-      const listRes = await fetch(`${GATEWAY_URL}/users/me/messages?q=${q}&maxResults=5`, { headers });
+      const headers = { "X-Connection-Api-Key": key };
+      const listRes = await gmailFetch(`${GATEWAY_URL}/users/me/messages?q=${q}&maxResults=5`, {
+        headers,
+      });
       if (!listRes.ok) continue;
       const ids = ((await listRes.json()) as { messages?: { id: string }[] }).messages ?? [];
       for (const m of ids) {
-        const r = await fetch(`${GATEWAY_URL}/users/me/messages/${m.id}?format=full`, { headers });
+        const r = await gmailFetch(`${GATEWAY_URL}/users/me/messages/${m.id}?format=full`, {
+          headers,
+        });
         if (!r.ok) continue;
         const msg = (await r.json()) as {
           internalDate?: string;
@@ -1452,9 +1484,13 @@ export const getLatestReply = createServerFn({ method: "POST" })
         if (isAutoReplyMessage(msg.payload, text)) continue;
         const ts = Number(msg.internalDate ?? 0);
         if (best && best.ts >= ts) continue;
-        const h = (n: string) => msg.payload?.headers?.find((x) => x.name?.toLowerCase() === n)?.value ?? "";
+        const h = (n: string) =>
+          msg.payload?.headers?.find((x) => x.name?.toLowerCase() === n)?.value ?? "";
         // Drop the quoted thread below the reply.
-        const body = text.split(/\n(?:On .{5,200}wrote:|-{2,} ?Original Message|From: )/)[0].trim().slice(0, 4000);
+        const body = text
+          .split(/\n(?:On .{5,200}wrote:|-{2,} ?Original Message|From: )/)[0]
+          .trim()
+          .slice(0, 4000);
         best = { subject: h("subject"), date: h("date"), body, ts };
       }
     }

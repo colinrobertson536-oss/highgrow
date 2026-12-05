@@ -8,14 +8,10 @@ const TIKTOK_GATEWAY = "https://connector-gateway.lovable.dev/tiktok";
 
 // ---- Enumerate every connected TikTok account (primary + additional) ----
 function tiktokKeys(): { id: string; key: string }[] {
-  const out: { id: string; key: string }[] = [];
-  const primary = process.env.TIKTOK_API_KEY;
-  if (primary) out.push({ id: "TIKTOK_API_KEY", key: primary });
-  for (let i = 1; i <= 10; i++) {
-    const k = process.env[`TIKTOK_API_KEY_${i}`];
-    if (k) out.push({ id: `TIKTOK_API_KEY_${i}`, key: k });
-  }
-  return out;
+  // TikTok account stats came through the hosted version's TikTok connector.
+  // The desktop app has no TikTok sign-in yet (it needs a TikTok-approved
+  // developer app), so no accounts are listed.
+  return [];
 }
 
 export type TikTokAccount = {

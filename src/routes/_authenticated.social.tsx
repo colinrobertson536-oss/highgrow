@@ -107,7 +107,15 @@ export const Route = createFileRoute("/_authenticated/social")({
   component: SocialPage,
 });
 
-import { CreatorCard, SocialLinks, IconLink, Field, platformSearchUrl, normalizeUrl, type Collaborator } from "@/components/app/social/creator-cards";
+import {
+  CreatorCard,
+  SocialLinks,
+  IconLink,
+  Field,
+  platformSearchUrl,
+  normalizeUrl,
+  type Collaborator,
+} from "@/components/app/social/creator-cards";
 
 const FOLLOW_LABEL: Record<string, { label: string; cls: string }> = {
   mutual: { label: "Mutual", cls: "bg-emerald/15 text-emerald border-emerald/30" },
@@ -186,14 +194,6 @@ function TikTokSection() {
     queryFn: () => fetchVideos(),
   });
 
-  const handleConnect = () => {
-    window.open("https://lovable.dev/projects", "_blank", "noopener,noreferrer");
-    toast.message("Add a TikTok account", {
-      description:
-        "Open Connectors → TikTok in your Lovable workspace, sign in with the TikTok account, then click Refresh here.",
-    });
-  };
-
   const handleRefresh = () => {
     qc.invalidateQueries({ queryKey: ["tiktok-accounts"] });
     qc.invalidateQueries({ queryKey: ["tiktok-videos"] });
@@ -205,20 +205,14 @@ function TikTokSection() {
         <div className="flex items-start gap-2 text-xs text-muted-foreground">
           <Info className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
-            TikTok is workspace-scoped — each additional account (e.g.{" "}
-            <b className="text-foreground">@justapinch_</b>) is added from{" "}
-            <b className="text-foreground">Connectors → TikTok</b> in your Lovable workspace, then
-            appears here automatically. A true per-user in-app sign-in isn't offered by TikTok's
-            connector yet.
+            Showing your own TikTok account stats needs an app approved by TikTok, so it isn't in
+            the desktop version yet. Creator discovery and outreach work as usual.
           </p>
         </div>
         <div className="flex shrink-0 gap-2">
           <Button size="sm" variant="outline" onClick={handleRefresh} disabled={refetchingAcc}>
             <RefreshCw className={`mr-1 h-4 w-4 ${refetchingAcc ? "animate-spin" : ""}`} />
             Refresh
-          </Button>
-          <Button size="sm" onClick={handleConnect}>
-            <Plus className="mr-1 h-4 w-4" /> Connect TikTok account
           </Button>
         </div>
       </div>
@@ -230,18 +224,8 @@ function TikTokSection() {
           <Music2 className="mx-auto h-8 w-8 text-muted-foreground" />
           <p className="mt-3 font-medium">No TikTok account connected</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Click <b className="text-foreground">Connect TikTok account</b> above to open your
-            workspace Connectors, sign in with TikTok, then hit Refresh. You can connect more than
-            one account.
+            TikTok account stats aren't available in the desktop app yet.
           </p>
-          <div className="mt-4 flex justify-center gap-2">
-            <Button size="sm" variant="outline" onClick={handleRefresh}>
-              <RefreshCw className="mr-1 h-4 w-4" /> Refresh
-            </Button>
-            <Button size="sm" onClick={handleConnect}>
-              <Plus className="mr-1 h-4 w-4" /> Connect TikTok account
-            </Button>
-          </div>
         </div>
       ) : (
         <>
@@ -1241,8 +1225,18 @@ function DiscoverSection({ orgId: _orgId }: { orgId: string | null }) {
   // always surfaces the real account.
   const primaryLink = (c: DiscoveredCreator): string | null => {
     const s = c.socials ?? {};
-    const fallback = s.tiktok ? "TikTok" : s.instagram ? "Instagram" : s.youtube ? "YouTube" : s.twitter ? "X" : null;
-    return platformSearchUrl(c.platform, c.name) ?? (fallback && platformSearchUrl(fallback, c.name));
+    const fallback = s.tiktok
+      ? "TikTok"
+      : s.instagram
+        ? "Instagram"
+        : s.youtube
+          ? "YouTube"
+          : s.twitter
+            ? "X"
+            : null;
+    return (
+      platformSearchUrl(c.platform, c.name) ?? (fallback && platformSearchUrl(fallback, c.name))
+    );
   };
 
   const busy = recM.isPending && recs.length === 0;

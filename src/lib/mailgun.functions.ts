@@ -10,7 +10,9 @@ export const getSendingStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: { org_id: string }) => data)
   .handler(async ({ data, context }) => {
-    const { mailgunCreds, warmupCap, pacingGapMs } = await import("@/server/mailgun.server");
+    const { warmupCap, pacingGapMs } = await import("@/server/mailgun.server");
+    const { providerReadiness } = await import("@/server/transports.server");
+    const readiness = await providerReadiness(context.supabase, data.org_id);
     const { data: rows, error: identitiesError } = await context.supabase
       .from("sending_identities")
       .select("*")
@@ -58,7 +60,8 @@ export const getSendingStatus = createServerFn({ method: "GET" })
       .reduce((n, i) => n + Math.max(0, i.effective_cap - i.sent_today), 0);
 
     return {
-      mailgun_connected: !!mailgunCreds(),
+      mailgun_connected:
+        readiness.mailgun.byo_key || readiness.resend.byo_key || readiness.resend.gateway,
       identities,
       remaining_today: capacity,
       since,
@@ -224,7 +227,7 @@ export const sendColdEmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => sendSchema.parse(data))
   .handler(async ({ data, context }) => {
-    const { makeUnsubToken, appOrigin, normEmail, isRoleAddress, warmupCap, pacingGapMs } =
+    const { unsubscribeUrl, normEmail, isRoleAddress, warmupCap, pacingGapMs } =
       await import("@/server/mailgun.server");
     const { sendOutreachEmail } = await import("@/server/transports.server");
     const { assertCanSend } = await import("@/server/send-guard.server");
@@ -325,7 +328,7 @@ export const sendColdEmail = createServerFn({ method: "POST" })
     const chosen = ready[0].i;
 
     // 4. Send.
-    const unsubUrl = `${appOrigin()}/unsubscribe?token=${makeUnsubToken(data.org_id, target)}`;
+    const unsubUrl = unsubscribeUrl(data.org_id, target, chosen.reply_to || chosen.from_email);
     const { messageId } = await sendOutreachEmail(supabase, data.org_id, {
       identity: chosen,
       to: data.to,

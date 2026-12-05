@@ -15,6 +15,7 @@ export type ActivityAction =
   | "email_sent"
   | "email_replied"
   | "email_bounced"
+  | "email_unsubscribed"
   | "call_made"
   | "lead_imported"
   | "attachment_added"

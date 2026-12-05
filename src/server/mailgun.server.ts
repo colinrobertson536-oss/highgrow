@@ -6,8 +6,6 @@ import { installSecret } from "@/server/db/install-secret.server";
 // Never import this from a component — it is loaded inside server handlers.
 // ---------------------------------------------------------------------------
 
-export const GATEWAY_URL = "https://connector-gateway.lovable.dev/mailgun";
-
 export type Identity = {
   id: string;
   org_id: string;
@@ -20,23 +18,37 @@ export type Identity = {
   is_active: boolean;
 };
 
-/** Mailgun connector credentials, or null when it hasn't been connected yet. */
-export function mailgunCreds(): { lovableKey: string; connKey: string } | null {
-  const lovableKey = process.env.LOVABLE_API_KEY;
-  const connKey =
-    process.env.MAILGUN_API_KEY ??
-    process.env.MAILGUN_CONNECTION_KEY ??
-    process.env.MAILGUN_API_KEY_1;
-  if (!lovableKey || !connKey) return null;
-  return { lovableKey, connKey };
-}
-
 /** Public origin used for unsubscribe links. */
 export function appOrigin(): string {
-  return (
-    process.env.PUBLIC_APP_URL ??
-    process.env.VITE_PUBLIC_APP_URL ??
-    "https://highgrow-connect.lovable.app"
+  return process.env.PUBLIC_APP_URL ?? process.env.VITE_PUBLIC_APP_URL ?? "http://127.0.0.1:3000";
+}
+
+/**
+ * Unsubscribe link for an outgoing email. The desktop app has no public web
+ * address (it only listens on this computer), so recipients get a mailto:
+ * link that emails the sender "unsubscribe"; reply sync then adds them to the
+ * suppression list. A public address (PUBLIC_APP_URL) keeps the web link.
+ */
+export function unsubscribeUrl(orgId: string, email: string, replyTo: string): string {
+  const origin = appOrigin();
+  let loopback = true;
+  try {
+    loopback = ["127.0.0.1", "localhost", "[::1]"].includes(new URL(origin).hostname);
+  } catch {
+    /* treat as local */
+  }
+  if (loopback) return `mailto:${replyTo}?subject=${encodeURIComponent("unsubscribe")}`;
+  return `${origin}/unsubscribe?token=${makeUnsubToken(orgId, email.toLowerCase())}`;
+}
+
+/** Does a reply ask to stop receiving email? Looks only at the reply's own first lines. */
+export function isUnsubscribeRequest(subject: string, body: string): boolean {
+  if (/^\s*(re:\s*)*unsubscribe\b/i.test(subject)) return true;
+  const own = body.split(/\n\s*(?:On .+wrote:|-{2,}|_{2,}|From:|>)/)[0].trim();
+  const firstLines = own.split("\n").slice(0, 3).join(" ").trim();
+  if (firstLines.length > 200) return false;
+  return /^(please\s+)?(unsubscribe|remove me|take me off|stop emailing|opt[ -]?out)\b/i.test(
+    firstLines,
   );
 }
 
@@ -157,7 +169,7 @@ export function renderHtml(body: string, unsubUrl: string): string {
 <div style="max-width:560px;margin:0 auto;padding:24px">
 ${inner}
 <div style="margin-top:28px;padding-top:14px;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280">
-Don't want to hear from us? <a href="${unsubUrl}" style="color:#6b7280">Unsubscribe</a>.
+Don't want to hear from us? ${unsubUrl.startsWith("mailto:") ? `Reply "unsubscribe" or <a href="${unsubUrl}" style="color:#6b7280">click here</a>.` : `<a href="${unsubUrl}" style="color:#6b7280">Unsubscribe</a>.`}
 </div>
 </div></body></html>`;
 }
@@ -169,51 +181,7 @@ export function textWithFooter(body: string, unsubUrl: string): string {
         .replace(/\s+/g, " ")
         .trim()
     : body;
+  if (unsubUrl.startsWith("mailto:"))
+    return `${plain}\n\n---\nDon't want to hear from us? Reply "unsubscribe".`;
   return `${plain}\n\n---\nDon't want to hear from us? Unsubscribe: ${unsubUrl}`;
-}
-
-/** Send one message through the Mailgun connector gateway. */
-export async function mailgunSend(opts: {
-  identity: Identity;
-  to: string;
-  subject: string;
-  body: string;
-  unsubUrl: string;
-  vars: Record<string, string>;
-}): Promise<{ messageId: string | null }> {
-  const creds = mailgunCreds();
-  if (!creds) {
-    throw new Error("Mailgun isn't connected yet. Connect it in Settings before sending.");
-  }
-  const form = new URLSearchParams({
-    from: `${opts.identity.from_name} <${opts.identity.from_email}>`,
-    to: opts.to,
-    subject: opts.subject,
-    text: textWithFooter(opts.body, opts.unsubUrl),
-    html: renderHtml(opts.body, opts.unsubUrl),
-    "h:List-Unsubscribe": `<${opts.unsubUrl}>`,
-    "h:List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-    "o:tracking-clicks": "no",
-    "o:tracking-opens": "yes",
-  });
-  if (opts.identity.reply_to) form.set("h:Reply-To", opts.identity.reply_to);
-  for (const [k, v] of Object.entries(opts.vars)) form.append(`v:${k}`, v);
-
-  const res = await fetch(`${GATEWAY_URL}/${opts.identity.domain}/messages`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-      Authorization: `Bearer ${creds.lovableKey}`,
-      "X-Connection-Api-Key": creds.connKey,
-    },
-    body: form,
-  });
-
-  if (!res.ok) {
-    const text = await res.text();
-    console.error(`Mailgun send failed [${res.status}]: ${text}`);
-    throw new Error(`Mailgun send failed (${res.status}): ${text.slice(0, 300)}`);
-  }
-  const json = (await res.json().catch(() => ({}))) as { id?: string };
-  return { messageId: json.id ?? null };
 }
