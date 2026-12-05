@@ -6,6 +6,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MarkerClusterer } from "@googlemaps/markerclusterer";
 import { getLeads } from "@/lib/crm.functions";
+import { getMapsBrowserKey } from "@/lib/connections.functions";
+import { Link } from "@tanstack/react-router";
 import { DayRoutePanel } from "@/components/app/DayRoutePanel";
 import { Loader2 } from "lucide-react";
 
@@ -29,13 +31,6 @@ export const Route = createFileRoute("/_authenticated/map")({
   errorComponent: ({ error, reset }) => <RouteError error={error} reset={reset} />,
   component: MapPage,
 });
-
-const BROWSER_KEY = import.meta.env.VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY as
-  | string
-  | undefined;
-const TRACKING_ID = import.meta.env.VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_TRACKING_ID as
-  | string
-  | undefined;
 
 // Public GeoJSON sources (CORS-enabled via raw.githubusercontent.com).
 const GEO_SOURCES: { url: string; country: "US" | "CA" | "MX" }[] = [
@@ -120,24 +115,19 @@ type MapsWindow = Window & { google?: typeof google; __initHighgrowMap?: () => v
 const mapsWindow = () => window as MapsWindow;
 
 let mapsLoader: Promise<typeof google> | null = null;
-function loadGoogleMaps(): Promise<typeof google> {
+function loadGoogleMaps(browserKey: string): Promise<typeof google> {
   if (typeof window === "undefined") return Promise.reject(new Error("no window"));
   const ready = mapsWindow().google;
   if (ready?.maps) return Promise.resolve(ready);
   if (mapsLoader) return mapsLoader;
   mapsLoader = new Promise((resolve, reject) => {
-    if (!BROWSER_KEY) {
-      reject(new Error("Google Maps browser key missing"));
-      return;
-    }
     mapsWindow().__initHighgrowMap = () => resolve(mapsWindow().google!);
     const script = document.createElement("script");
     const params = new URLSearchParams({
-      key: BROWSER_KEY,
+      key: browserKey,
       loading: "async",
       callback: "__initHighgrowMap",
     });
-    if (TRACKING_ID) params.set("channel", TRACKING_ID);
     script.src = `https://maps.googleapis.com/maps/api/js?${params.toString()}`;
     script.async = true;
     script.onerror = () => reject(new Error("Failed to load Google Maps"));
@@ -153,6 +143,14 @@ function MapPage() {
     queryFn: () => fetchLeads({}),
   });
 
+  const fetchMapsKey = useServerFn(getMapsBrowserKey);
+  const { data: mapsKeyData, isLoading: mapsKeyLoading } = useQuery({
+    queryKey: ["maps-browser-key"],
+    queryFn: () => fetchMapsKey(),
+    staleTime: Infinity,
+  });
+  const BROWSER_KEY = mapsKeyData?.key ?? null;
+
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<google.maps.Map | null>(null);
   const clustererRef = useRef<MarkerClusterer | null>(null);
@@ -164,7 +162,10 @@ function MapPage() {
 
   const withCoords = useMemo(
     () =>
-      leads.filter((l): l is typeof l & { latitude: number; longitude: number } => typeof l.latitude === "number" && typeof l.longitude === "number"),
+      leads.filter(
+        (l): l is typeof l & { latitude: number; longitude: number } =>
+          typeof l.latitude === "number" && typeof l.longitude === "number",
+      ),
     [leads],
   );
   const missing = leads.length - withCoords.length;
@@ -172,8 +173,8 @@ function MapPage() {
   // Init map once.
   useEffect(() => {
     let cancelled = false;
-    if (!containerRef.current) return;
-    loadGoogleMaps()
+    if (!containerRef.current || !BROWSER_KEY) return;
+    loadGoogleMaps(BROWSER_KEY)
       .then((g) => {
         if (cancelled || !containerRef.current) return;
         const map = new g.maps.Map(containerRef.current, {
@@ -276,7 +277,7 @@ function MapPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [BROWSER_KEY]);
 
   // Rebuild markers on lead or filter change.
   useEffect(() => {
@@ -340,7 +341,10 @@ function MapPage() {
             {missing > 0 && !isLoading ? ` (${missing.toLocaleString()} missing coordinates)` : ""}
           </p>
         </div>
-        <button onClick={() => setRouteOpen((v) => !v)} className="inline-flex items-center gap-1.5 rounded-full bg-emerald px-3 py-1 text-xs font-semibold text-primary-foreground hover:opacity-90">
+        <button
+          onClick={() => setRouteOpen((v) => !v)}
+          className="inline-flex items-center gap-1.5 rounded-full bg-emerald px-3 py-1 text-xs font-semibold text-primary-foreground hover:opacity-90"
+        >
           Plan day route
         </button>
         <div className="ml-auto flex flex-wrap gap-1.5">
@@ -366,9 +370,12 @@ function MapPage() {
       </div>
 
       <div className="relative flex-1">
-        {!BROWSER_KEY && (
-          <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-            Google Maps browser key is not configured.
+        {!BROWSER_KEY && !mapsKeyLoading && (
+          <div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
+            <p>The map needs a Google Maps key.</p>
+            <Link to="/settings" className="text-emerald underline underline-offset-4">
+              Add one in Settings → Connections
+            </Link>
           </div>
         )}
         {BROWSER_KEY && !mapReady && (

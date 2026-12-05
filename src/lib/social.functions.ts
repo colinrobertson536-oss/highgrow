@@ -584,11 +584,9 @@ export function parseFollowers(v: string | null | undefined): number | null {
 export const MIN_CREATOR_FOLLOWERS = 10_000;
 
 // ---------------- AI-generated creator / leader lists ----------------
-// No scraping service required: the Lovable AI Gateway produces lists of real,
+// No scraping service required: the user's AI provider produces lists of real,
 // publicly known people in the cannabis space, which we normalize into the same
 // DiscoveredCreator shape the UI already renders.
-
-const AI_GATEWAY = "https://ai.gateway.lovable.dev/v1/chat/completions";
 
 function initialsAvatar(name: string): string {
   return `https://ui-avatars.com/api/?background=065f46&color=fff&size=128&name=${encodeURIComponent(name)}`;
@@ -663,35 +661,19 @@ async function aiCreatorList(
   prompt: string,
   exclude: string[],
 ): Promise<DiscoveredCreator[]> {
-  const key = process.env.LOVABLE_API_KEY;
-  if (!key) throw new Error("AI is not configured on this project.");
-
   const excludeLine = exclude.length
     ? `\n\nDo NOT include any of these, they are already in the CRM: ${exclude.slice(0, 120).join(", ")}.`
     : "";
 
-  const resp = await fetch(AI_GATEWAY, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: "google/gemini-2.5-flash",
-      temperature: 1,
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: prompt + excludeLine },
-      ],
-    }),
+  const { chatCompletion, chatText } = await import("@/server/ai-provider.server");
+  const res = await chatCompletion({
+    temperature: 1,
+    messages: [
+      { role: "system", content: system },
+      { role: "user", content: prompt + excludeLine },
+    ],
   });
-
-  if (!resp.ok) {
-    const text = await resp.text().catch(() => "");
-    if (resp.status === 429) throw new Error("Rate limit hit — try again in a moment.");
-    if (resp.status === 402) throw new Error("AI credits exhausted for this workspace.");
-    throw new Error(`Discovery failed: ${resp.status} ${text.slice(0, 140)}`);
-  }
-
-  const json = (await resp.json()) as { choices?: { message?: { content?: string } }[] };
-  const rawText = json.choices?.[0]?.message?.content ?? "";
+  const rawText = chatText(res);
   const match = rawText.match(/\[[\s\S]*\]/);
   if (!match) return [];
   let rows: unknown;

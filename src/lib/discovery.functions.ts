@@ -6,8 +6,6 @@ import { proximityPriority } from "@/lib/proximity";
 import { isBlockedName } from "@/lib/blocklist";
 import type { Database } from "@/integrations/supabase/types";
 
-const GATEWAY_URL = "https://connector-gateway.lovable.dev/google_maps";
-
 const FIELD_MASK = [
   "places.id",
   "places.displayName",
@@ -253,11 +251,10 @@ export const searchBusinesses = createServerFn({ method: "POST" })
     if (workspaceError || !workspace)
       throw new Error("Workspace access could not be verified. No discovery request was made.");
 
-    const lovableKey = process.env.LOVABLE_API_KEY;
-    const mapsKey = process.env.GOOGLE_MAPS_API_KEY;
-    if (!lovableKey || !mapsKey) {
-      throw new Error("Business discovery is not configured.");
-    }
+    const { googleMapsFetch, placesKey, PlacesNotConfiguredError } =
+      await import("@/server/google.server");
+    const mapsKey = await placesKey();
+    if (!mapsKey) throw new PlacesNotConfiguredError();
 
     const hasCoords = typeof data.latitude === "number" && typeof data.longitude === "number";
 
@@ -289,11 +286,9 @@ export const searchBusinesses = createServerFn({ method: "POST" })
       };
     }
 
-    const res = await fetch(`${GATEWAY_URL}/places/v1/places:searchText`, {
+    const res = await googleMapsFetch(`/places/v1/places:searchText`, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${lovableKey}`,
-        "X-Connection-Api-Key": mapsKey,
         "Content-Type": "application/json",
         "X-Goog-FieldMask": FIELD_MASK,
       },
@@ -561,19 +556,12 @@ export const reverseGeocode = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data }): Promise<ReverseGeoResult> => {
-    const lovableKey = process.env.LOVABLE_API_KEY;
-    const mapsKey = process.env.GOOGLE_MAPS_API_KEY;
-    if (!lovableKey || !mapsKey) {
-      throw new Error("Location lookup is not configured.");
-    }
-
-    const url = `${GATEWAY_URL}/maps/api/geocode/json?latlng=${data.latitude},${data.longitude}&result_type=administrative_area_level_1|locality`;
-    const res = await fetch(url, {
-      headers: {
-        Authorization: `Bearer ${lovableKey}`,
-        "X-Connection-Api-Key": mapsKey,
-      },
-    });
+    const { googleMapsFetch, placesKey, PlacesNotConfiguredError } =
+      await import("@/server/google.server");
+    if (!(await placesKey())) throw new PlacesNotConfiguredError();
+    const res = await googleMapsFetch(
+      `/maps/api/geocode/json?latlng=${data.latitude},${data.longitude}&result_type=administrative_area_level_1|locality`,
+    );
     if (!res.ok) {
       throw new Error(`Location lookup failed (${res.status})`);
     }

@@ -1,6 +1,17 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { callAi, type AiCallOptions } from "./ai-call.server";
+
+// The user's AI provider, as saved in Settings → Connections.
+vi.mock("@/server/ai-provider.server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/server/ai-provider.server")>()),
+  getAiConfig: async () => ({
+    provider: "openai",
+    baseUrl: "https://ai.example/v1",
+    model: "test-model",
+    apiKey: "fake-test-key",
+  }),
+}));
 
 const output = { subject: "Hello", body: "Reviewed content" };
 function database(
@@ -110,9 +121,6 @@ describe("AI access before cache and provider calls", () => {
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(db.inserted).toHaveLength(0);
   });
-});
-beforeEach(() => {
-  vi.stubEnv("LOVABLE_API_KEY", "fake-test-key");
 });
 afterEach(() => {
   vi.unstubAllEnvs();

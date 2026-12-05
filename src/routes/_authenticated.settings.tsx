@@ -41,6 +41,7 @@ import {
 import { connectAppUser } from "@/integrations/lovable/appUserConnectorClient";
 import { useAuth } from "@/lib/auth";
 import { useSendFrom, setSendFrom } from "@/lib/send-from-store";
+import { ConnectionsCard } from "@/components/app/ConnectionsCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -160,7 +161,7 @@ function SettingsPage() {
       <div>
         <h1 className="font-display text-2xl font-bold sm:text-3xl">Settings</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Manage your account and connected inboxes.
+          Manage your account, connections and inboxes.
         </p>
       </div>
 
@@ -175,6 +176,8 @@ function SettingsPage() {
             />
             <Row label="Workspace" value={org?.name ?? "—"} />
           </Card>
+
+          <ConnectionsCard />
 
           <Card title="Connected email accounts" icon={Mail}>
             <p className="text-sm text-muted-foreground">

@@ -14,40 +14,24 @@ export const scanBusinessCard = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const key = process.env.LOVABLE_API_KEY;
-    if (!key) throw new Error("AI is not configured on this project.");
-
-    const resp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
-        messages: [
-          {
-            role: "system",
-            content:
-              'You read business cards and reply with ONLY valid JSON, no prose. Shape: {"business_name":string,"owner_name":string,"email":string,"phone":string,"website":string,"instagram":string,"address":string,"city":string,"state":string,"zip":string,"business_type":"dispensary"|"smoke_shop"|"cultivator"|"processor"|"manufacturer"|"distributor"|"other","notes":string}. Use "" for anything not printed on the card. state must be a 2-letter US code when present. Never invent an email or phone.',
-          },
-          {
-            role: "user",
-            content: [
-              { type: "text", text: "Extract the contact details from this business card." },
-              { type: "image_url", image_url: { url: data.image } },
-            ],
-          },
-        ],
-      }),
+    const { chatCompletion, chatText } = await import("@/server/ai-provider.server");
+    const res = await chatCompletion({
+      messages: [
+        {
+          role: "system",
+          content:
+            'You read business cards and reply with ONLY valid JSON, no prose. Shape: {"business_name":string,"owner_name":string,"email":string,"phone":string,"website":string,"instagram":string,"address":string,"city":string,"state":string,"zip":string,"business_type":"dispensary"|"smoke_shop"|"cultivator"|"processor"|"manufacturer"|"distributor"|"other","notes":string}. Use "" for anything not printed on the card. state must be a 2-letter US code when present. Never invent an email or phone.',
+        },
+        {
+          role: "user",
+          content: [
+            { type: "text", text: "Extract the contact details from this business card." },
+            { type: "image_url", image_url: { url: data.image } },
+          ],
+        },
+      ],
     });
-
-    if (!resp.ok) {
-      const text = await resp.text().catch(() => "");
-      if (resp.status === 429) throw new Error("Rate limit hit — try again in a moment.");
-      if (resp.status === 402) throw new Error("AI credits exhausted for this workspace.");
-      throw new Error(`Card scan failed: ${resp.status} ${text.slice(0, 120)}`);
-    }
-
-    const json = (await resp.json()) as { choices?: { message?: { content?: string } }[] };
-    const raw = json.choices?.[0]?.message?.content ?? "";
+    const raw = chatText(res);
     const match = raw.match(/\{[\s\S]*\}/);
     if (!match) throw new Error("Couldn't read that card — try another photo.");
 

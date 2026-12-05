@@ -1,14 +1,37 @@
-// Server-only wrapper around the Lovable AI Gateway: records per-feature usage
+// Server-only wrapper around the user's own AI provider: records per-feature usage
 // in the org-scoped activity log and reuses identical drafts for the same
 // org + user + lead + context + style + model + prompt version.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { draftCacheKey, extractUsage, type DraftCacheParts } from "@/lib/ai-usage";
+import {
+  AiNotConfiguredError,
+  chatCompletion,
+  chatText,
+  getAiConfig,
+  type ChatRequest,
+} from "@/server/ai-provider.server";
 
+/**
+ * Callers still describe requests in one of two OpenAI shapes ("chat" =
+ * chat completions, "responses" = the Responses API) and parse the matching
+ * response shape. Both are sent as chat completions to the user's provider and
+ * the answer is handed back in the shape the caller expects.
+ */
 type Endpoint = "chat" | "responses";
-const URLS: Record<Endpoint, string> = {
-  chat: "https://ai.gateway.lovable.dev/v1/chat/completions",
-  responses: "https://ai.gateway.lovable.dev/v1/responses",
-};
+
+function toChatRequest(endpoint: Endpoint, body: Record<string, unknown>): ChatRequest {
+  if (endpoint === "chat") {
+    return {
+      messages: body.messages as ChatRequest["messages"],
+      ...(typeof body.temperature === "number" ? { temperature: body.temperature } : {}),
+    };
+  }
+  const messages: ChatRequest["messages"] = [];
+  if (typeof body.instructions === "string")
+    messages.push({ role: "system", content: body.instructions });
+  messages.push({ role: "user", content: String(body.input ?? "") });
+  return { messages };
+}
 
 export type AiCallOptions = {
   supabase: SupabaseClient;
@@ -53,8 +76,10 @@ export async function callAi(opts: AiCallOptions, parse: (json: unknown) => unkn
       throw new Error("Workspace access could not be verified. No AI request was made.");
     }
   }
-  const key = process.env.LOVABLE_API_KEY;
-  if (!key) throw new Error("AI is not configured on this project.");
+  const config = await getAiConfig();
+  if (!config) throw new AiNotConfiguredError();
+  // The draft cache and usage log record the model that actually answered.
+  opts = { ...opts, model: `${config.provider}/${config.model}` };
 
   const canCache = !!opts.cache && !!orgId;
   let cacheKey: string | null = null;
@@ -113,18 +138,8 @@ export async function callAi(opts: AiCallOptions, parse: (json: unknown) => unkn
   }
 
   const started = Date.now();
-  const resp = await fetch(URLS[opts.endpoint], {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: opts.model, ...opts.body }),
-  });
-  if (!resp.ok) {
-    if (resp.status === 429) throw new Error("Rate limit hit — try again in a moment.");
-    if (resp.status === 402) throw new Error("AI credits exhausted for this workspace.");
-    const text = await resp.text().catch(() => "");
-    throw new Error(`AI request failed: ${resp.status} ${text.slice(0, 160)}`);
-  }
-  const json = await resp.json();
+  const chat = await chatCompletion(toChatRequest(opts.endpoint, opts.body), config);
+  const json = opts.endpoint === "chat" ? chat : { output_text: chatText(chat), usage: chat.usage };
   const output = parse(json);
 
   if (orgId) {

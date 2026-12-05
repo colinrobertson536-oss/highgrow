@@ -5,8 +5,6 @@ import { isBlockedEmail } from "@/lib/blocklist";
 import { sanitizeEmail } from "@/lib/email-sanitize";
 import { safeSourceUrl, type EmailObservation } from "@/lib/lead-evidence";
 
-const MAPS_GATEWAY = "https://connector-gateway.lovable.dev/google_maps";
-
 const EMAIL_RE = /[a-z0-9](?:[a-z0-9._%+-]{0,62}[a-z0-9])?@[a-z0-9.-]+\.[a-z]{2,}/gi;
 
 // Addresses that are almost never a real business contact.
@@ -113,7 +111,8 @@ async function fetchText(
     const res = await fetch(url, {
       signal: controller.signal,
       headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; HighgrowBot/1.0; +https://github.com/colinrobertson536-oss/highgrow)",
+        "User-Agent":
+          "Mozilla/5.0 (compatible; HighgrowBot/1.0; +https://github.com/colinrobertson536-oss/highgrow)",
         Accept: "text/html",
       },
       redirect: "follow",
@@ -248,19 +247,14 @@ async function findEmailOnSite(
     : null;
 }
 
-async function resolveWebsite(
-  lovableKey: string,
-  mapsKey: string,
-  placeId: string,
-): Promise<string | null> {
+async function resolveWebsite(mapsKey: string, placeId: string): Promise<string | null> {
   try {
-    const res = await fetch(`${MAPS_GATEWAY}/places/v1/places/${placeId}`, {
-      headers: {
-        Authorization: `Bearer ${lovableKey}`,
-        "X-Connection-Api-Key": mapsKey,
-        "X-Goog-FieldMask": "websiteUri",
-      },
-    });
+    const { googleMapsFetch } = await import("@/server/google.server");
+    const res = await googleMapsFetch(
+      `/places/v1/places/${encodeURIComponent(placeId)}`,
+      { headers: { "X-Goog-FieldMask": "websiteUri" } },
+      mapsKey,
+    );
     if (!res.ok) return null;
     const j = (await res.json()) as { websiteUri?: string };
     return j.websiteUri ?? null;
@@ -278,8 +272,8 @@ export const enrichLeadEmails = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
-    const lovableKey = process.env.LOVABLE_API_KEY;
-    const mapsKey = process.env.GOOGLE_MAPS_API_KEY;
+    const { placesKey } = await import("@/server/google.server");
+    const mapsKey = await placesKey();
 
     // Leads with no email but something to scan (website or a Places id),
     // excluding any we've already scanned so we never re-scan dead sites.
@@ -300,8 +294,8 @@ export const enrichLeadEmails = createServerFn({ method: "POST" })
     const now = new Date().toISOString();
     for (const lead of batch) {
       let website = lead.website;
-      if (!website && lead.google_place_id && lovableKey && mapsKey) {
-        website = await resolveWebsite(lovableKey, mapsKey, lead.google_place_id);
+      if (!website && lead.google_place_id && mapsKey) {
+        website = await resolveWebsite(mapsKey, lead.google_place_id);
       }
       const observation = website ? await findEmailOnSite(website) : null;
       // Mark as scanned regardless of outcome so we don't scan it again.
