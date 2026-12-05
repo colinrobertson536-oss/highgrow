@@ -40,6 +40,7 @@ import {
 import { useAuth } from "@/lib/auth";
 import { useSendFrom, setSendFrom } from "@/lib/send-from-store";
 import { ConnectionsCard } from "@/components/app/ConnectionsCard";
+import { ImportExportCard } from "@/components/app/ImportExportCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -242,6 +243,8 @@ function SettingsPage() {
           </Card>
 
           {org?.id ? <EmailSendingCard orgId={org.id} /> : null}
+
+          <ImportExportCard />
         </>
       )}
     </div>

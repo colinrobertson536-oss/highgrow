@@ -24,7 +24,9 @@ import { Route as AuthenticatedPipelineRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated.settings'
 import { Route as AuthenticatedSocialRouteImport } from './routes/_authenticated.social'
 import { Route as AuthenticatedTasksRouteImport } from './routes/_authenticated.tasks'
+import { Route as ApiExportRouteImport } from './routes/api/export'
 import { Route as ApiGoogleOauthCallbackRouteImport } from './routes/api/google-oauth-callback'
+import { Route as ApiImportRouteImport } from './routes/api/import'
 import { Route as ApiLocalDbRouteImport } from './routes/api/local-db'
 import { Route as ApiLocalStorageRouteImport } from './routes/api/local-storage'
 import { Route as AuthenticatedLeadsLeadIdRouteImport } from './routes/_authenticated.leads.$leadId'
@@ -106,9 +108,19 @@ const AuthenticatedTasksRoute = AuthenticatedTasksRouteImport.update({
   path: '/tasks',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const ApiExportRoute = ApiExportRouteImport.update({
+  id: '/api/export',
+  path: '/api/export',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiGoogleOauthCallbackRoute = ApiGoogleOauthCallbackRouteImport.update({
   id: '/api/google-oauth-callback',
   path: '/api/google-oauth-callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiImportRoute = ApiImportRouteImport.update({
+  id: '/api/import',
+  path: '/api/import',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiLocalDbRoute = ApiLocalDbRouteImport.update({
@@ -159,7 +171,9 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/social': typeof AuthenticatedSocialRoute
   '/tasks': typeof AuthenticatedTasksRoute
+  '/api/export': typeof ApiExportRoute
   '/api/google-oauth-callback': typeof ApiGoogleOauthCallbackRoute
+  '/api/import': typeof ApiImportRoute
   '/api/local-db': typeof ApiLocalDbRoute
   '/api/local-storage': typeof ApiLocalStorageRoute
   '/leads/$leadId': typeof AuthenticatedLeadsLeadIdRoute
@@ -182,7 +196,9 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/social': typeof AuthenticatedSocialRoute
   '/tasks': typeof AuthenticatedTasksRoute
+  '/api/export': typeof ApiExportRoute
   '/api/google-oauth-callback': typeof ApiGoogleOauthCallbackRoute
+  '/api/import': typeof ApiImportRoute
   '/api/local-db': typeof ApiLocalDbRoute
   '/api/local-storage': typeof ApiLocalStorageRoute
   '/leads/$leadId': typeof AuthenticatedLeadsLeadIdRoute
@@ -207,7 +223,9 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/social': typeof AuthenticatedSocialRoute
   '/_authenticated/tasks': typeof AuthenticatedTasksRoute
+  '/api/export': typeof ApiExportRoute
   '/api/google-oauth-callback': typeof ApiGoogleOauthCallbackRoute
+  '/api/import': typeof ApiImportRoute
   '/api/local-db': typeof ApiLocalDbRoute
   '/api/local-storage': typeof ApiLocalStorageRoute
   '/_authenticated/leads/$leadId': typeof AuthenticatedLeadsLeadIdRoute
@@ -232,7 +250,9 @@ export interface FileRouteTypes {
     | '/settings'
     | '/social'
     | '/tasks'
+    | '/api/export'
     | '/api/google-oauth-callback'
+    | '/api/import'
     | '/api/local-db'
     | '/api/local-storage'
     | '/leads/$leadId'
@@ -255,7 +275,9 @@ export interface FileRouteTypes {
     | '/settings'
     | '/social'
     | '/tasks'
+    | '/api/export'
     | '/api/google-oauth-callback'
+    | '/api/import'
     | '/api/local-db'
     | '/api/local-storage'
     | '/leads/$leadId'
@@ -279,7 +301,9 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/_authenticated/social'
     | '/_authenticated/tasks'
+    | '/api/export'
     | '/api/google-oauth-callback'
+    | '/api/import'
     | '/api/local-db'
     | '/api/local-storage'
     | '/_authenticated/leads/$leadId'
@@ -294,7 +318,9 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   UnsubscribeRoute: typeof UnsubscribeRoute
+  ApiExportRoute: typeof ApiExportRoute
   ApiGoogleOauthCallbackRoute: typeof ApiGoogleOauthCallbackRoute
+  ApiImportRoute: typeof ApiImportRoute
   ApiLocalDbRoute: typeof ApiLocalDbRoute
   ApiLocalStorageRoute: typeof ApiLocalStorageRoute
   ApiPublicMailgunWebhookRoute: typeof ApiPublicMailgunWebhookRoute
@@ -409,11 +435,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTasksRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/api/export': {
+      id: '/api/export'
+      path: '/api/export'
+      fullPath: '/api/export'
+      preLoaderRoute: typeof ApiExportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/google-oauth-callback': {
       id: '/api/google-oauth-callback'
       path: '/api/google-oauth-callback'
       fullPath: '/api/google-oauth-callback'
       preLoaderRoute: typeof ApiGoogleOauthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/import': {
+      id: '/api/import'
+      path: '/api/import'
+      fullPath: '/api/import'
+      preLoaderRoute: typeof ApiImportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/local-db': {
@@ -508,7 +548,9 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   UnsubscribeRoute: UnsubscribeRoute,
+  ApiExportRoute: ApiExportRoute,
   ApiGoogleOauthCallbackRoute: ApiGoogleOauthCallbackRoute,
+  ApiImportRoute: ApiImportRoute,
   ApiLocalDbRoute: ApiLocalDbRoute,
   ApiLocalStorageRoute: ApiLocalStorageRoute,
   ApiPublicMailgunWebhookRoute: ApiPublicMailgunWebhookRoute,
