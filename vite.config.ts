@@ -15,7 +15,12 @@ export default defineConfig({
     tailwindcss(),
     // src/server.ts wraps the SSR entry with the app's error page.
     tanstackStart({ server: { entry: "server" } }),
-    nitro({ preset: "node-server" }),
+    nitro({
+      preset: "node-server",
+      // PGlite loads its WebAssembly, data and extension files from its own
+      // package folder, so copy the whole package instead of bundling it.
+      traceDeps: ["@electric-sql/pglite*"],
+    }),
     viteReact(),
   ],
 });

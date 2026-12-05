@@ -4,7 +4,7 @@
 
 Highgrow helps brands, distributors and sales reps find dispensaries, track leads, plan store visits, and write and send outreach, with help from AI if you want it. Your retailer lists and contacts stay on your machine. You connect your own API keys, so there's no subscription.
 
-> **Status: early, in the middle of a rebuild.** Highgrow started as a hosted web app. It is being turned into a desktop app for Mac and Windows. See [docs/PLAN.md](docs/PLAN.md) for the roadmap. Right now the app still expects the old hosted database (Supabase), so **it isn't usable out of the box yet**. Installers will appear on the [Releases](../../releases) page once Phase 3 is done.
+> **Status: early, in the middle of a rebuild.** Highgrow started as a hosted web app and is being turned into a desktop app for Mac and Windows. See [docs/PLAN.md](docs/PLAN.md) for the roadmap. It now runs entirely on your computer with a built-in database. Search, AI drafting and email sending still need their API key setup (Phase 2), so for now it's mainly for developers. Installers will appear on the [Releases](../../releases) page once Phase 3 is done.
 
 ## Features
 
@@ -38,7 +38,7 @@ npm run build      # builds a standalone Node server into .output/
 npm start          # runs the built server
 ```
 
-Copy `.env.example` to `.env` and fill it in. The variables there are temporary and go away as Phases 1 and 2 land.
+No `.env` is needed. On first start Highgrow creates its database, a demo workspace and 12 sample leads in your data folder (macOS `~/Library/Application Support/Highgrow`, Windows `%APPDATA%\Highgrow`, Linux `~/.local/share/highgrow`). To keep development data inside the project, set `HIGHGROW_DATA_DIR=.data` (PowerShell: `$env:HIGHGROW_DATA_DIR=".data"`). See `.env.example` for the optional settings.
 
 ## Project layout
 
@@ -46,7 +46,8 @@ Copy `.env.example` to `.env` and fill it in. The variables there are temporary 
 - `src/lib/`: business logic and server functions (`*.functions.ts`)
 - `src/server/`: server-only code (AI calls, email transports, send guard)
 - `src/components/app/`: app components; `src/components/ui/`: shadcn/ui kit
-- `supabase/migrations/`: the old Postgres schema, kept as the reference for the SQLite port
+- `src/server/db/`: the embedded database (PGlite), query translation and file storage
+- `supabase/migrations/`: the database schema, applied in order on startup
 - `docs/PLAN.md`: the roadmap · `AGENTS.md`: product rules to keep while porting
 
 ## Contributing

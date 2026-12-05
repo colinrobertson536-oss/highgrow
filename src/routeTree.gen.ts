@@ -24,6 +24,8 @@ import { Route as AuthenticatedPipelineRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated.settings'
 import { Route as AuthenticatedSocialRouteImport } from './routes/_authenticated.social'
 import { Route as AuthenticatedTasksRouteImport } from './routes/_authenticated.tasks'
+import { Route as ApiLocalDbRouteImport } from './routes/api/local-db'
+import { Route as ApiLocalStorageRouteImport } from './routes/api/local-storage'
 import { Route as AuthenticatedLeadsLeadIdRouteImport } from './routes/_authenticated.leads.$leadId'
 import { Route as ApiPublicMailgunWebhookRouteImport } from './routes/api/public/mailgun-webhook'
 import { Route as ApiPublicUnsubscribeRouteImport } from './routes/api/public/unsubscribe'
@@ -103,6 +105,16 @@ const AuthenticatedTasksRoute = AuthenticatedTasksRouteImport.update({
   path: '/tasks',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const ApiLocalDbRoute = ApiLocalDbRouteImport.update({
+  id: '/api/local-db',
+  path: '/api/local-db',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiLocalStorageRoute = ApiLocalStorageRouteImport.update({
+  id: '/api/local-storage',
+  path: '/api/local-storage',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedLeadsLeadIdRoute =
   AuthenticatedLeadsLeadIdRouteImport.update({
     id: '/$leadId',
@@ -141,6 +153,8 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/social': typeof AuthenticatedSocialRoute
   '/tasks': typeof AuthenticatedTasksRoute
+  '/api/local-db': typeof ApiLocalDbRoute
+  '/api/local-storage': typeof ApiLocalStorageRoute
   '/leads/$leadId': typeof AuthenticatedLeadsLeadIdRoute
   '/api/public/mailgun-webhook': typeof ApiPublicMailgunWebhookRoute
   '/api/public/unsubscribe': typeof ApiPublicUnsubscribeRoute
@@ -161,6 +175,8 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/social': typeof AuthenticatedSocialRoute
   '/tasks': typeof AuthenticatedTasksRoute
+  '/api/local-db': typeof ApiLocalDbRoute
+  '/api/local-storage': typeof ApiLocalStorageRoute
   '/leads/$leadId': typeof AuthenticatedLeadsLeadIdRoute
   '/api/public/mailgun-webhook': typeof ApiPublicMailgunWebhookRoute
   '/api/public/unsubscribe': typeof ApiPublicUnsubscribeRoute
@@ -183,6 +199,8 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/social': typeof AuthenticatedSocialRoute
   '/_authenticated/tasks': typeof AuthenticatedTasksRoute
+  '/api/local-db': typeof ApiLocalDbRoute
+  '/api/local-storage': typeof ApiLocalStorageRoute
   '/_authenticated/leads/$leadId': typeof AuthenticatedLeadsLeadIdRoute
   '/api/public/mailgun-webhook': typeof ApiPublicMailgunWebhookRoute
   '/api/public/unsubscribe': typeof ApiPublicUnsubscribeRoute
@@ -205,6 +223,8 @@ export interface FileRouteTypes {
     | '/settings'
     | '/social'
     | '/tasks'
+    | '/api/local-db'
+    | '/api/local-storage'
     | '/leads/$leadId'
     | '/api/public/mailgun-webhook'
     | '/api/public/unsubscribe'
@@ -225,6 +245,8 @@ export interface FileRouteTypes {
     | '/settings'
     | '/social'
     | '/tasks'
+    | '/api/local-db'
+    | '/api/local-storage'
     | '/leads/$leadId'
     | '/api/public/mailgun-webhook'
     | '/api/public/unsubscribe'
@@ -246,6 +268,8 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/_authenticated/social'
     | '/_authenticated/tasks'
+    | '/api/local-db'
+    | '/api/local-storage'
     | '/_authenticated/leads/$leadId'
     | '/api/public/mailgun-webhook'
     | '/api/public/unsubscribe'
@@ -258,6 +282,8 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   UnsubscribeRoute: typeof UnsubscribeRoute
+  ApiLocalDbRoute: typeof ApiLocalDbRoute
+  ApiLocalStorageRoute: typeof ApiLocalStorageRoute
   ApiPublicMailgunWebhookRoute: typeof ApiPublicMailgunWebhookRoute
   ApiPublicUnsubscribeRoute: typeof ApiPublicUnsubscribeRoute
   ApiPublicWeeklyScorecardRoute: typeof ApiPublicWeeklyScorecardRoute
@@ -370,6 +396,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTasksRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/api/local-db': {
+      id: '/api/local-db'
+      path: '/api/local-db'
+      fullPath: '/api/local-db'
+      preLoaderRoute: typeof ApiLocalDbRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/local-storage': {
+      id: '/api/local-storage'
+      path: '/api/local-storage'
+      fullPath: '/api/local-storage'
+      preLoaderRoute: typeof ApiLocalStorageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/leads/$leadId': {
       id: '/_authenticated/leads/$leadId'
       path: '/$leadId'
@@ -448,6 +488,8 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   UnsubscribeRoute: UnsubscribeRoute,
+  ApiLocalDbRoute: ApiLocalDbRoute,
+  ApiLocalStorageRoute: ApiLocalStorageRoute,
   ApiPublicMailgunWebhookRoute: ApiPublicMailgunWebhookRoute,
   ApiPublicUnsubscribeRoute: ApiPublicUnsubscribeRoute,
   ApiPublicWeeklyScorecardRoute: ApiPublicWeeklyScorecardRoute,

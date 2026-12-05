@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { installSecret } from "@/server/db/install-secret.server";
 
 // ---------------------------------------------------------------------------
 // Server-only helpers for cold-email sending through Mailgun.
@@ -40,13 +41,9 @@ export function appOrigin(): string {
 }
 
 function unsubSecret(): string {
-  // Reuse the server-only encryption secret Lovable provisions; it never
-  // leaves the server and is stable across deploys.
-  return (
-    process.env.APP_USER_CONNECTION_KEY_SECRET ??
-    process.env.SUPABASE_SERVICE_ROLE_KEY ??
-    "greenreach-fallback-unsubscribe-secret"
-  );
+  // Per-install random secret (never a fixed string: this repo is public, so a
+  // hard-coded fallback would let anyone forge unsubscribe links).
+  return installSecret();
 }
 
 /** Stateless, tamper-proof unsubscribe token: <payload>.<hmac> */

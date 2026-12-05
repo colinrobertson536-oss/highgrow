@@ -37,9 +37,10 @@ Turn the Lovable-hosted **highgrow-connect** CRM into a free, open-source deskto
 3. **Lovable version:** kept running as the reference until the desktop build has the same features, then frozen.
 4. **Desktop shell:** Electron. Releases must ship **Mac (.dmg) and Windows (.exe)** installers, built by GitHub Actions on macOS and Windows runners. A Windows PC can't build the Mac app locally.
 5. **Single user per install:** no logins, organizations or row-level security.
-6. **Development continues on Windows** after Phase 0. Commands in the README must work in PowerShell, and native modules (for example `better-sqlite3`) must have Windows prebuilds.
+6. **Development continues on Windows** after Phase 0. Commands in the README must work in PowerShell, and any native module must have Windows prebuilds.
+7. **Database: PGlite, not SQLite** (decided in Phase 1). PGlite is real Postgres compiled to WebAssembly, so the original 20 migrations, arrays, JSON columns and triggers run unchanged, and there are no native modules to build per platform.
 
-**Status:** Phase 0 is done (clean fork, Lovable packages removed, plain Vite config that builds a Node server, 190 tests passing). Next is Phase 1.
+**Status:** Phase 0 and Phase 1 are done: the app runs entirely on a local embedded database with no Supabase, 195 tests pass. Next is Phase 2.
 
 ---
 
@@ -54,14 +55,16 @@ Each phase ends with something that runs, so you can stop after any of them.
 - Replace the build config with plain Vite + TanStack Start.
 - **Done when** `npm install && npm run build` works with no Lovable packages and the tests run. Some will fail until the database swap.
 
-### Phase 1 — Local database (largest phase)
-- Write a **Drizzle schema for SQLite** from the 21 Supabase tables. Drop `organizations`, `organization_members`, `user_roles` and the `org_id` columns, or fix them to a single local org.
-- Put every database call behind one data layer (`src/server/db/`), then rewrite the 258 Supabase queries against it, one file at a time, heaviest first. The existing tests are the safety net.
-- Replace the SQL functions: `seed_org_defaults` and `seed_demo_leads` become TypeScript first-run seeds; `has_role`, `is_org_*` and `handle_new_user` are deleted.
-- Store attachments in an `attachments/` folder next to the database.
-- Database location: `~/Library/Application Support/Highgrow/highgrow.db` on Mac and `%APPDATA%\Highgrow` on Windows. Overridable for the dev and web modes.
-- Use Drizzle migrations, so future updates change the schema safely.
-- **Done when** the app runs at `localhost` with no Supabase, every screen loads, and the tests pass.
+### Phase 1 — Local database ✅ done 2026-12-04
+What was built instead of the original SQLite rewrite:
+- **Embedded Postgres (PGlite)** in `src/server/db/pglite.server.ts`. On first open it creates stand-ins for Supabase's `auth`/`storage` schemas (`supabase-prelude.sql`), applies `supabase/migrations/*.sql` in order (tracked in `_highgrow_migrations`), and creates the single local user, whose existing trigger seeds the workspace, pipeline stages, templates and demo leads.
+- **A local drop-in for the Supabase client** (`src/integrations/local-db/client.ts`), so the 258 existing queries didn't need rewriting. `src/server/db/execute.server.ts` turns each query into parameterized SQL with PostgREST behaviour (JSON results, `single()` errors, `or()`/`not()` filter strings, embedded relations, upserts, JSON-path filters).
+- Server code runs queries directly; browser code sends them to `POST /api/local-db`, which only accepts requests carrying the app's own header.
+- **Attachments** are files in `<data dir>/files/<bucket>/`, served by `/api/local-storage`.
+- **No sign-in:** `/auth` redirects to the dashboard and every server function runs as the local user.
+- **Per-install secret** (`<data dir>/install-secret`) for encrypting stored keys and signing unsubscribe links, so no `.env` is needed.
+- Data folder: macOS `~/Library/Application Support/Highgrow`, Windows `%APPDATA%\Highgrow`, Linux `~/.local/share/highgrow`; override with `HIGHGROW_DATA_DIR` (dev uses `.data/`).
+- Known issue carried over from the hosted version: `/leads/<id>` shows the Leads list, because the Leads page has no slot for the detail page. Fix in a later pass.
 
 ### Phase 2 — Bring-your-own keys and settings (medium)
 - Add a **Settings → Connections** screen for the AI provider and key, the Google Places key, the email provider and the optional TikTok key, each with a "Test" button.
@@ -89,7 +92,7 @@ A desktop app has no public address, so the parts that depend on incoming web re
 - **Done when** sending, reply detection and unsubscribes work end to end with an SMTP/IMAP account.
 
 ### Phase 5 — Moving your data and onboarding (small–medium)
-- Write a **Supabase export script** for your own use that dumps every table and attachment to a JSON/ZIP bundle.
+- Write a **Supabase export script** for your own use that dumps every table and attachment to a JSON/ZIP bundle. Because the local schema is the same as the hosted one, the import can insert rows table by table.
 - Add **Settings → Import** to read that bundle, plus a general **CSV import** for leads and contacts.
 - Add **backup and restore**: one-click export of the database and attachments, plus automatic local backups.
 - Build a first-run walkthrough: choose your role (brand / distributor / retailer), choose your states, connect keys, and optionally load the demo data.

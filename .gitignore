@@ -38,3 +38,6 @@ dist-ssr
 *.db
 *.db-journal
 release/
+
+# Local dev database (npm run dev uses HIGHGROW_DATA_DIR=.data)
+.data/

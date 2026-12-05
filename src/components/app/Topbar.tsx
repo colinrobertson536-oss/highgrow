@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Search, Sun, Moon, LogOut, Mail } from "lucide-react";
+import { Search, Sun, Moon, Mail } from "lucide-react";
 import { NotificationCenter } from "@/components/app/NotificationCenter";
 import { BusinessCardScanner } from "@/components/app/BusinessCardScanner";
 import { useAuth } from "@/lib/auth";
@@ -22,7 +22,7 @@ import {
 
 export function Topbar({ onOpenSearch }: { onOpenSearch: () => void }) {
 
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
   const { theme, toggle } = useTheme();
   const navigate = useNavigate();
 
@@ -48,11 +48,6 @@ export function Topbar({ onOpenSearch }: { onOpenSearch: () => void }) {
 
   const name =
     (user?.user_metadata?.full_name as string | undefined) ?? user?.email?.split("@")[0] ?? "User";
-
-  const handleSignOut = async () => {
-    await signOut();
-    navigate({ to: "/auth" });
-  };
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-background/80 px-4 backdrop-blur-xl sm:px-6">
@@ -109,9 +104,6 @@ export function Topbar({ onOpenSearch }: { onOpenSearch: () => void }) {
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => navigate({ to: "/settings" })}>
             <Mail className="mr-2 h-4 w-4" /> Manage inboxes
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={handleSignOut} className="text-destructive">
-            <LogOut className="mr-2 h-4 w-4" /> Sign out
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

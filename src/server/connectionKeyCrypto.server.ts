@@ -1,8 +1,8 @@
 import { createCipheriv, createDecipheriv, randomBytes, createHash } from "node:crypto";
+import { installSecret } from "@/server/db/install-secret.server";
 
 function key(): Buffer {
-  const raw = process.env.APP_USER_CONNECTION_KEY_SECRET;
-  if (!raw) throw new Error("APP_USER_CONNECTION_KEY_SECRET is not set");
+  const raw = installSecret();
   // Accept either base64 (32 bytes) or any string; hash to 32 bytes as fallback.
   try {
     const b = Buffer.from(raw, "base64");
