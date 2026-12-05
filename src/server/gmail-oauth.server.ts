@@ -185,7 +185,9 @@ async function accessToken(id: string, force = false): Promise<string> {
       return tok.access_token!;
     } catch (e) {
       if ((e as { code?: string }).code === "invalid_grant")
-        throw new Error(`Google access for ${id} has expired. Reconnect it in Settings.`);
+        throw new Error(
+          `Google access for ${id} has expired. Reconnect it in Settings. If this happens every week, your Google app is still in Testing: publish it (Google Auth Platform → Audience → Publish app).`,
+        );
       throw e;
     }
   })().finally(() => refreshing.delete(id));

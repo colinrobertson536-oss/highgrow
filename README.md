@@ -17,13 +17,13 @@ Highgrow helps brands, distributors and sales reps find dispensaries, track lead
 - **Tasks and dashboard:** follow-up lanes, deals to close and a weekly scorecard.
 - **Creators:** find and pitch social media creators.
 
-## What you'll need (once the desktop version ships)
+## What you'll need
 
 | For | You bring | Rough cost |
 |---|---|---|
-| AI drafting | An Anthropic or OpenAI key, or a free local model through [Ollama](https://ollama.com) | Usually cents a day, or free |
-| Store discovery | A Google Places API key | Google's free monthly credit covers light use |
-| Sending email | An SMTP account (Gmail or Outlook app password), Mailgun or Resend | Free to low |
+| AI drafting | A Google Gemini, OpenAI, Anthropic or OpenRouter key, or a free local model through [Ollama](https://ollama.com) | Usually cents a day, or free |
+| Store discovery and map | A Google Maps Platform key (Places API (New), Geocoding, Maps JavaScript) | Google's free monthly usage covers light use |
+| Sending email | Gmail through your own Google OAuth client (setup steps are in Settings), or a Mailgun or Resend key | Free to low |
 
 ## Developing
 

@@ -75,7 +75,9 @@ export function GoogleOAuthClientForm() {
           >
             Google Auth Platform → Audience
           </a>
-          , choose External and add your own Gmail addresses as test users.
+          , choose External, then click <b>Publish app</b> so it's &quot;In production&quot;. Left
+          in Testing, Google cuts off Gmail access every 7 days. You don't need Google's review for
+          your own use.
         </li>
         <li>
           Under{" "}
@@ -88,6 +90,11 @@ export function GoogleOAuthClientForm() {
             Clients
           </a>
           , create an OAuth client of type <b>Desktop app</b> and paste its ID and secret here.
+        </li>
+        <li>
+          Click <b>Connect a new Gmail inbox</b> below. Google will say it &quot;hasn&apos;t
+          verified this app&quot;; that&apos;s expected for your own private app. Choose{" "}
+          <b>Advanced → Go to (your app name)</b> and allow access.
         </li>
       </ol>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
