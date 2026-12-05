@@ -56,6 +56,22 @@ export function getDb(): Promise<DbState> {
   return ready;
 }
 
+/** Flush and close the database (the desktop shell calls this on quit). */
+export async function closeDb(): Promise<void> {
+  const current = ready;
+  ready = undefined;
+  if (!current) return;
+  try {
+    const { db } = await current;
+    await db.close();
+  } catch {
+    /* never opened, nothing to close */
+  }
+}
+// The Electron main process imports the built server bundle, so it can't import
+// this module directly; it reaches the close hook through globalThis.
+(globalThis as { __highgrowCloseDb?: () => Promise<void> }).__highgrowCloseDb = closeDb;
+
 async function open(): Promise<DbState> {
   const dir = process.env.HIGHGROW_IN_MEMORY ? undefined : path.join(dataDir(), "pgdata");
   if (dir) fs.mkdirSync(dir, { recursive: true });
