@@ -131,7 +131,8 @@ export const testAiConnection = createServerFn({ method: "POST" })
     const started = Date.now();
     const res = await chatCompletion(
       {
-        max_tokens: 20,
+        // Room for models that think before answering (Gemini 3, o-series).
+        max_tokens: 400,
         messages: [{ role: "user", content: "Reply with exactly the word OK." }],
       },
       cfg,

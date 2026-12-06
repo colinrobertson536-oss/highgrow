@@ -76,7 +76,7 @@ function friendlyError(status: number, text: string, provider: string): Error {
     return new Error(`${provider} rejected the API key. Check it in Settings → Connections.`);
   if (status === 404)
     return new Error(
-      `${provider} doesn't know that model or address. Check Settings → Connections.`,
+      `${provider} doesn't know that model or address${msg ? ` (${msg.slice(0, 160)})` : ""}. Check the Model in Settings → Connections.`,
     );
   if (status === 429) return new Error("Rate limit hit — try again in a moment.");
   if (status === 402) return new Error(`${provider} says the account is out of credit.`);

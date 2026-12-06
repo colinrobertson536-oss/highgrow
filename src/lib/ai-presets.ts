@@ -31,10 +31,10 @@ export const AI_PRESETS: Record<AiProviderId, AiPreset> = {
   gemini: {
     label: "Google Gemini",
     baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-    defaultModel: "gemini-2.5-flash",
+    defaultModel: "gemini-3.8-flash",
     needsKey: true,
     keyHelpUrl: "https://aistudio.google.com/apikey",
-    note: "Same model the hosted version used. Has a free tier.",
+    note: "Fast and low-cost, with a free tier. If Google retires a model, put a newer one in Model.",
   },
   openrouter: {
     label: "OpenRouter",
