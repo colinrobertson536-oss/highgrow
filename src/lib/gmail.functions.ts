@@ -13,6 +13,15 @@ async function gmailKeys(): Promise<{ id: string; key: string }[]> {
   return (await listGmailAccounts()).map((a) => ({ id: a.id, key: a.id }));
 }
 
+/**
+ * Gmail search for a lead's replies. Skips sent mail and drafts so that when a
+ * lead's address is also one of your connected inboxes, your own outgoing mail
+ * in that inbox isn't mistaken for a reply.
+ */
+export function replySearchQuery(email: string): string {
+  return `from:${email} -in:sent -in:drafts newer_than:60d`;
+}
+
 async function gmailFetch(input: string | URL, init?: RequestInit): Promise<Response> {
   const { gmailFetch: run } = await import("@/server/gmail-oauth.server");
   return run(input, init);
@@ -1023,7 +1032,7 @@ export const scanEmailReplies = createServerFn({ method: "POST" })
           try {
             const res = await gmailFetch(
               `${GATEWAY_URL}/users/me/messages?maxResults=1&q=${encodeURIComponent(
-                `from:${email} newer_than:60d`,
+                replySearchQuery(email),
               )}`,
               {
                 headers: {
