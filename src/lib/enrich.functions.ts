@@ -93,14 +93,6 @@ function scoreEmail(email: string, siteDomain: string): number {
   return score;
 }
 
-function siteDomainOf(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return "";
-  }
-}
-
 async function fetchText(
   url: string,
   timeoutMs = 8000,

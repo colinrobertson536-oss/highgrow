@@ -1,30 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Flame, Send, MessageSquareReply, CalendarCheck, Trophy } from "lucide-react";
 import { getMomentum } from "@/lib/field-ai.functions";
-import { sendScorecardNow } from "@/lib/scorecard.functions";
 
 const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 const WIN_KEY = "greenreach.customers.seen";
 
 export function MomentumWidget({ orgId, leads }: { orgId?: string | null; leads: { id: string; business_name: string; status: string }[] }) {
   const fetchM = useServerFn(getMomentum);
-  const mail = useServerFn(sendScorecardNow);
-  const [mailing, setMailing] = useState(false);
-  const emailMe = async () => {
-    if (!orgId) return;
-    setMailing(true);
-    try {
-      const r = await mail({ data: { org_id: orgId } });
-      toast.success(`Scorecard sent to ${r.to}`);
-    } catch (e) {
-      toast.error((e as Error).message);
-    } finally {
-      setMailing(false);
-    }
-  };
   const { data } = useQuery({
     queryKey: ["momentum", orgId],
     queryFn: () => fetchM({ data: { org_id: orgId! } }),
@@ -83,9 +68,6 @@ export function MomentumWidget({ orgId, leads }: { orgId?: string | null; leads:
       <div className="mb-3 flex items-center gap-2">
         <Trophy className="h-4 w-4 text-emerald" />
         <h2 className="font-display text-sm font-semibold">Your momentum</h2>
-        <button onClick={emailMe} disabled={mailing || !orgId} className="ml-auto text-xs text-muted-foreground underline-offset-2 hover:underline disabled:opacity-50" title="Also arrives every Monday morning">
-          {mailing ? "Sending…" : "Email me my weekly scorecard"}
-        </button>
       </div>
       <div className="grid grid-cols-2 gap-2">
         {tiles.map((t) => (

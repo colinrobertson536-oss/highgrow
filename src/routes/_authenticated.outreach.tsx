@@ -10,18 +10,7 @@ import { RouteError } from "@/components/app/RouteError";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import {
-  Send,
-  Sparkles,
-  Mail,
-  Pencil,
-  Inbox,
-  Loader2,
-  Phone,
-  MapPin,
-  Clock,
-  X,
-} from "lucide-react";
+import { Send, Sparkles, Mail, Pencil, Inbox, Loader2, MapPin, Clock, X } from "lucide-react";
 import {
   useUserLocation,
   setUserLocation,

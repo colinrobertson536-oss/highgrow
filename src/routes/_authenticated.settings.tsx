@@ -4,17 +4,7 @@ import { RouteError } from "@/components/app/RouteError";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import {
-  Building2,
-  ShieldCheck,
-  Mail,
-  Check,
-  Plus,
-  Trash2,
-  Send,
-  Ban,
-  Activity,
-} from "lucide-react";
+import { Building2, ShieldCheck, Mail, Check, Plus, Trash2, Send, Activity } from "lucide-react";
 import { getMyContext } from "@/lib/crm.functions";
 import {
   startGmailConnect,
@@ -22,15 +12,6 @@ import {
   disconnectGmailAccount,
 } from "@/lib/gmail-connect.functions";
 import { GoogleOAuthClientForm } from "@/components/app/GoogleOAuthClientForm";
-import {
-  getSendingStatus,
-  upsertSendingIdentity,
-  deleteSendingIdentity,
-  getDeliverability,
-  listSuppressions,
-  addSuppression,
-  removeSuppression,
-} from "@/lib/mailgun.functions";
 import {
   getEmailProviders,
   saveEmailProviderKey,
@@ -156,10 +137,9 @@ function SettingsPage() {
         <>
           <Card title="Account" icon={ShieldCheck}>
             <Row
-              label="Primary email"
+              label="Sending inbox"
               value={activeInbox?.email ?? user?.email ?? "No inbox connected"}
             />
-            <Row label="Workspace" value={org?.name ?? "—"} />
           </Card>
 
           <ConnectionsCard />

@@ -11,6 +11,9 @@ import { RouteError } from "@/components/app/RouteError";
 import { rememberRoute } from "@/lib/last-route";
 
 export const Route = createFileRoute("/_authenticated")({
+  // Signed-in pages depend on browser-only state (session, saved choices), so
+  // render them in the window only: server rendering just caused mismatches.
+  ssr: false,
   component: AuthenticatedLayout,
   errorComponent: ({ error, reset }) => <RouteError error={error} reset={reset} />,
 });

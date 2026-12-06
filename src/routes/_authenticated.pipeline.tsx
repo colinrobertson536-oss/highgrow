@@ -55,7 +55,10 @@ const stageAccent: Record<string, string> = {
   meeting_scheduled: "before:bg-gold",
 };
 
+const PAGE = 60;
+
 function PipelinePage() {
+  const [shownPerStage, setShownPerStage] = useState<Record<string, number>>({});
   const fetchLeads = useServerFn(getLeads);
   const updateStatus = useServerFn(updateLeadStatus);
   const qc = useQueryClient();
@@ -152,8 +155,10 @@ function PipelinePage() {
       ) : (
         <div className="grid grid-cols-1 gap-3 pb-4 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
           {stages.map((stage) => {
-            const items = byStage[stage.value] ?? [];
-            const total = items.reduce((s, l) => s + Number(l.estimated_revenue ?? 0), 0);
+            const allItems = byStage[stage.value] ?? [];
+            // Drawing thousands of cards freezes the page; show a page at a time.
+            const items = allItems.slice(0, shownPerStage[stage.value] ?? PAGE);
+            const total = allItems.reduce((s, l) => s + Number(l.estimated_revenue ?? 0), 0);
             return (
               <div
                 key={stage.value}
@@ -175,7 +180,7 @@ function PipelinePage() {
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-semibold">{stage.label}</span>
                     <span className="rounded-full bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
-                      {items.length}
+                      {allItems.length}
                     </span>
                   </div>
                   <span className="text-xs text-muted-foreground">
@@ -258,6 +263,17 @@ function PipelinePage() {
                       </div>
                     </article>
                   ))}
+                  {allItems.length > items.length ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setShownPerStage((m) => ({ ...m, [stage.value]: items.length + PAGE * 4 }))
+                      }
+                      className="w-full rounded-xl border border-dashed border-border py-2 text-xs font-medium text-muted-foreground hover:bg-accent"
+                    >
+                      Show more ({(allItems.length - items.length).toLocaleString()} left)
+                    </button>
+                  ) : null}
                   {items.length === 0 && (
                     <div className="rounded-xl border border-dashed border-border py-8 text-center text-xs text-muted-foreground">
                       Drop here

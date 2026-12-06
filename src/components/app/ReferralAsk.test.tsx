@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { browserKey } from "@/lib/browser-drafts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 const mocks = vi.hoisted(() => ({ draft: vi.fn(), send: vi.fn() }));

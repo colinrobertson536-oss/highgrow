@@ -28,13 +28,7 @@ function miles(a: { lat: number; lng: number }, b: { lat: number; lng: number })
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(h));
 }
-import {
-  getTasks,
-  updateTask,
-  deleteTask,
-  createTask,
-  generateAgenda,
-} from "@/lib/tasks.functions";
+import { getTasks, updateTask, deleteTask, generateAgenda } from "@/lib/tasks.functions";
 import { generateFollowUps } from "@/lib/followup.functions";
 import { getMyContext } from "@/lib/crm.functions";
 import { getUpcomingMeetings, importMeeting } from "@/lib/gmail.functions";

@@ -389,6 +389,9 @@ function LeadListCard({
   onOpen: (lead: any) => void;
   scroll?: boolean;
 }) {
+  // Drawing thousands of rows freezes the page; show the most recent and link to Leads.
+  const MAX_ROWS = 50;
+  const shown = leads.slice(0, MAX_ROWS);
   return (
     <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
       <div className="mb-3 flex items-center justify-between">
@@ -402,7 +405,7 @@ function LeadListCard({
         <p className="py-8 text-center text-sm text-muted-foreground">{empty}</p>
       ) : (
         <ul className={`divide-y divide-border ${scroll ? "max-h-[520px] overflow-y-auto" : ""}`}>
-          {leads.map((l) => (
+          {shown.map((l) => (
             <li key={l.id}>
               <button
                 type="button"
@@ -425,6 +428,13 @@ function LeadListCard({
               </button>
             </li>
           ))}
+          {leads.length > MAX_ROWS ? (
+            <li className="px-2 py-2 text-xs">
+              <Link to="/leads" className="font-medium text-emerald hover:underline">
+                See all {leads.length.toLocaleString()} on the Leads page →
+              </Link>
+            </li>
+          ) : null}
         </ul>
       )}
     </div>

@@ -21,13 +21,6 @@ async function gmailFetch(input: string | URL, init?: RequestInit): Promise<Resp
 /** Marker that Gmail is handled locally (the hosted version needed a gateway key here). */
 const GMAIL_LOCAL_AUTH = "local-oauth";
 
-function base64Url(input: string): string {
-  const bytes = new TextEncoder().encode(input);
-  let binary = "";
-  bytes.forEach((b) => (binary += String.fromCharCode(b)));
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
 function decodeBase64Url(input: string): string {
   try {
     const b64 = input.replace(/-/g, "+").replace(/_/g, "/");

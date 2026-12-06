@@ -12,7 +12,6 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as AuthRouteImport } from './routes/auth'
-import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated.dashboard'
 import { Route as AuthenticatedDiscoverRouteImport } from './routes/_authenticated.discover'
@@ -32,7 +31,6 @@ import { Route as ApiLocalStorageRouteImport } from './routes/api/local-storage'
 import { Route as AuthenticatedLeadsLeadIdRouteImport } from './routes/_authenticated.leads.$leadId'
 import { Route as ApiPublicMailgunWebhookRouteImport } from './routes/api/public/mailgun-webhook'
 import { Route as ApiPublicUnsubscribeRouteImport } from './routes/api/public/unsubscribe'
-import { Route as ApiPublicWeeklyScorecardRouteImport } from './routes/api/public/weekly-scorecard'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -46,11 +44,6 @@ const AuthenticatedRoute = AuthenticatedRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
-  id: '/sitemap.xml',
-  path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UnsubscribeRoute = UnsubscribeRouteImport.update({
@@ -149,17 +142,10 @@ const ApiPublicUnsubscribeRoute = ApiPublicUnsubscribeRouteImport.update({
   path: '/api/public/unsubscribe',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicWeeklyScorecardRoute =
-  ApiPublicWeeklyScorecardRouteImport.update({
-    id: '/api/public/weekly-scorecard',
-    path: '/api/public/weekly-scorecard',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
-  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/discover': typeof AuthenticatedDiscoverRoute
@@ -179,12 +165,10 @@ export interface FileRoutesByFullPath {
   '/leads/$leadId': typeof AuthenticatedLeadsLeadIdRoute
   '/api/public/mailgun-webhook': typeof ApiPublicMailgunWebhookRoute
   '/api/public/unsubscribe': typeof ApiPublicUnsubscribeRoute
-  '/api/public/weekly-scorecard': typeof ApiPublicWeeklyScorecardRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
-  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/discover': typeof AuthenticatedDiscoverRoute
@@ -204,14 +188,12 @@ export interface FileRoutesByTo {
   '/leads/$leadId': typeof AuthenticatedLeadsLeadIdRoute
   '/api/public/mailgun-webhook': typeof ApiPublicMailgunWebhookRoute
   '/api/public/unsubscribe': typeof ApiPublicUnsubscribeRoute
-  '/api/public/weekly-scorecard': typeof ApiPublicWeeklyScorecardRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/auth': typeof AuthRoute
-  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/discover': typeof AuthenticatedDiscoverRoute
@@ -231,14 +213,12 @@ export interface FileRoutesById {
   '/_authenticated/leads/$leadId': typeof AuthenticatedLeadsLeadIdRoute
   '/api/public/mailgun-webhook': typeof ApiPublicMailgunWebhookRoute
   '/api/public/unsubscribe': typeof ApiPublicUnsubscribeRoute
-  '/api/public/weekly-scorecard': typeof ApiPublicWeeklyScorecardRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/auth'
-    | '/sitemap.xml'
     | '/unsubscribe'
     | '/dashboard'
     | '/discover'
@@ -258,12 +238,10 @@ export interface FileRouteTypes {
     | '/leads/$leadId'
     | '/api/public/mailgun-webhook'
     | '/api/public/unsubscribe'
-    | '/api/public/weekly-scorecard'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/auth'
-    | '/sitemap.xml'
     | '/unsubscribe'
     | '/dashboard'
     | '/discover'
@@ -283,13 +261,11 @@ export interface FileRouteTypes {
     | '/leads/$leadId'
     | '/api/public/mailgun-webhook'
     | '/api/public/unsubscribe'
-    | '/api/public/weekly-scorecard'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
     | '/auth'
-    | '/sitemap.xml'
     | '/unsubscribe'
     | '/_authenticated/dashboard'
     | '/_authenticated/discover'
@@ -309,14 +285,12 @@ export interface FileRouteTypes {
     | '/_authenticated/leads/$leadId'
     | '/api/public/mailgun-webhook'
     | '/api/public/unsubscribe'
-    | '/api/public/weekly-scorecard'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   AuthRoute: typeof AuthRoute
-  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   UnsubscribeRoute: typeof UnsubscribeRoute
   ApiExportRoute: typeof ApiExportRoute
   ApiGoogleOauthCallbackRoute: typeof ApiGoogleOauthCallbackRoute
@@ -325,7 +299,6 @@ export interface RootRouteChildren {
   ApiLocalStorageRoute: typeof ApiLocalStorageRoute
   ApiPublicMailgunWebhookRoute: typeof ApiPublicMailgunWebhookRoute
   ApiPublicUnsubscribeRoute: typeof ApiPublicUnsubscribeRoute
-  ApiPublicWeeklyScorecardRoute: typeof ApiPublicWeeklyScorecardRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -349,13 +322,6 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sitemap.xml': {
-      id: '/sitemap.xml'
-      path: '/sitemap.xml'
-      fullPath: '/sitemap.xml'
-      preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/unsubscribe': {
@@ -491,13 +457,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicUnsubscribeRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/weekly-scorecard': {
-      id: '/api/public/weekly-scorecard'
-      path: '/api/public/weekly-scorecard'
-      fullPath: '/api/public/weekly-scorecard'
-      preLoaderRoute: typeof ApiPublicWeeklyScorecardRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
@@ -546,7 +505,6 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   AuthRoute: AuthRoute,
-  SitemapDotxmlRoute: SitemapDotxmlRoute,
   UnsubscribeRoute: UnsubscribeRoute,
   ApiExportRoute: ApiExportRoute,
   ApiGoogleOauthCallbackRoute: ApiGoogleOauthCallbackRoute,
@@ -555,7 +513,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiLocalStorageRoute: ApiLocalStorageRoute,
   ApiPublicMailgunWebhookRoute: ApiPublicMailgunWebhookRoute,
   ApiPublicUnsubscribeRoute: ApiPublicUnsubscribeRoute,
-  ApiPublicWeeklyScorecardRoute: ApiPublicWeeklyScorecardRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

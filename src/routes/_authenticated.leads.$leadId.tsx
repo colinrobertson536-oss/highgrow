@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 import { getLead, archiveLead, updateLeadStatus, updateLead, logEvent } from "@/lib/crm.functions";
 import { createNote, updateNote, deleteNote, togglePinNote } from "@/lib/notes.functions";
-import { createTask, updateTask, deleteTask } from "@/lib/tasks.functions";
+import { updateTask, deleteTask } from "@/lib/tasks.functions";
 import { createContact, updateContact, deleteContact } from "@/lib/contacts.functions";
 import { getAttachments, createAttachment, deleteAttachment } from "@/lib/attachments.functions";
 import { sendGmail } from "@/lib/gmail.functions";
@@ -36,13 +36,7 @@ import { useSendFrom } from "@/lib/send-from-store";
 import { generateDrafts } from "@/lib/email-drafts";
 import { TagInput } from "@/components/app/TagInput";
 import { ACTIVITY_LABEL } from "@/lib/activity";
-import {
-  BUSINESS_TYPE_LABEL,
-  PIPELINE_STAGES,
-  STATUS_LABEL,
-  type BusinessType,
-  type LeadStatus,
-} from "@/lib/crm-constants";
+import { BUSINESS_TYPE_LABEL, PIPELINE_STAGES, type BusinessType, type LeadStatus } from "@/lib/crm-constants";
 import { formatCurrency, relativeDate } from "@/lib/format";
 import { isCleanEmail } from "@/lib/email-sanitize";
 import { LeadForm } from "@/components/app/LeadForm";

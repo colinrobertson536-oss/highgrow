@@ -10,7 +10,6 @@ import { useSendFrom } from "@/lib/send-from-store";
 import { listConnectedGmailAccounts } from "@/lib/gmail-connect.functions";
 import { getGmailAccounts } from "@/lib/gmail.functions";
 
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
