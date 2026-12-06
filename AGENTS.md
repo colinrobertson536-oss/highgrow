@@ -9,7 +9,7 @@ Dashboard stage tabs read the existing leads query; automatic outreach tasks are
 Dashboard next stops reuses the Tasks query and shared location/event data through a read-only component; scheduling remains explicit to avoid creating visits by browsing.
 
 ## Core invariants & improvement guidance
-- Cold outreach sends only through Mailgun; Gmail is for reply threads. Send health keeps provider/auth state separate from caps/pacing (`src/lib/send-health.ts`) and is "healthy" only when both are known-good; unknown or unauthorized provider blocks sending.
+- Cold outreach sends through Mailgun/Resend when a key and active identity exist, otherwise through the chosen Gmail inbox (owner decision 2026-12-06); the send guard (5-min gap, daily/weekly caps) applies to both. Send health keeps provider/auth state separate from caps/pacing (`src/lib/send-health.ts`) and is "healthy" only when both are known-good; unknown or unauthorized provider blocks sending.
 - Keep bulk-send safety: 5-minute spacing, provider 429/401/403 hard-stops the batch, unsent selections stay selected.
 - Outreach audience filter (Retailers default / Creators / All) is view-only: it never changes lead stages, and selected or in-flight rows stay visible.
 - Stocking fit (`src/lib/stocking-fit.ts`) ranks from on-file evidence with visible reasons; workflow stages/tags (interested, meeting, sample sent, negotiating) are only "interest recorded"; "confirmed" needs explicit buyer evidence (customer or a confirmation tag). Ratings, distance and contactability never imply willingness.
@@ -33,7 +33,7 @@ Dashboard next stops reuses the Tasks query and shared location/event data throu
 - Reply answers, referral asks and visit briefs use versioned field prompts and shared AI usage/reuse. Validate lead/workspace access before the AI request; include exact source facts in cache keys and preserve the existing model.
 - Referral drafts stay separate per lead. Reopening reuses edited text; explicit regeneration may refresh it, but late requests, closed panels, workspace switches and ongoing edits must not replace a different/current draft. Reply edits and changed buyer-message text also invalidate pending output.
 - Visit briefs label missing inventory and contacts unknown. Store category/rating is never evidence of products, buying authority or willingness; referral copy asks permission before using a customer's name.
-- Sending counts deduplicate only matching Mailgun provider message ids across events and marked activity. Keep unmarked legacy rows conservative, count activity-only sends, reject invalid timestamps, and preserve caps/pacing. Sent evidence is not delivery evidence.
+- Sending counts deduplicate only matching Mailgun or Gmail provider message ids across events and marked activity. Keep unmarked legacy rows conservative, count activity-only sends, reject invalid timestamps, and preserve caps/pacing. Sent evidence is not delivery evidence.
 
 - The shared AI wrapper verifies scoped lead/workspace access with the authenticated RLS client before cache reads or provider calls. Reject deleted/missing leads, mismatched organizations and unreadable access; resolve omitted organization from the accessible lead. Regeneration never skips access checks. Legacy requests with neither id remain uncached and unattributed.
 

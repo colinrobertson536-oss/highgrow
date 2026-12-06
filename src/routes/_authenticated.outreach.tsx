@@ -10,8 +10,24 @@ import { RouteError } from "@/components/app/RouteError";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Send, Sparkles, Mail, Pencil, Inbox, Loader2, Phone, MapPin, Clock, X } from "lucide-react";
-import { useUserLocation, setUserLocation, applyFallbackLocation, FALLBACK_ADDRESS } from "@/lib/geo-store";
+import {
+  Send,
+  Sparkles,
+  Mail,
+  Pencil,
+  Inbox,
+  Loader2,
+  Phone,
+  MapPin,
+  Clock,
+  X,
+} from "lucide-react";
+import {
+  useUserLocation,
+  setUserLocation,
+  applyFallbackLocation,
+  FALLBACK_ADDRESS,
+} from "@/lib/geo-store";
 import { haversineMeters, formatDistance } from "@/lib/proximity";
 import { getLeads, getMyContext, getOutreachActivity } from "@/lib/crm.functions";
 import { getGmailAccounts } from "@/lib/gmail.functions";
@@ -34,8 +50,24 @@ import { LeadQuickView } from "@/components/app/LeadQuickView";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { type LeadRow, type Override, isCreatorLead, isSendable, readOverrides, saveOverride, EMAIL_OK, isRateLimited, OVERRIDES_EVENT } from "@/lib/outreach-shared";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  type LeadRow,
+  type Override,
+  isCreatorLead,
+  isSendable,
+  readOverrides,
+  saveOverride,
+  EMAIL_OK,
+  isRateLimited,
+  OVERRIDES_EVENT,
+} from "@/lib/outreach-shared";
 import { ColdCallList } from "@/components/app/outreach/ColdCallList";
 import { EditDialog } from "@/components/app/outreach/EditDialog";
 import { RetailerFocus } from "@/components/app/outreach/RetailerFocus";
@@ -64,14 +96,28 @@ export const Route = createFileRoute("/_authenticated/outreach")({
   component: OutreachPage,
 });
 
-
 function OutreachPage() {
   const { user } = useAuth();
   const fetchContext = useServerFn(getMyContext);
-  const { data: context, isError, refetch } = useQuery({ queryKey: ["my-context", user?.id], queryFn: () => fetchContext(), enabled: !!user });
-  if (isError) return <div className="p-6"><p>Workspace could not be loaded.</p><Button onClick={() => void refetch()}>Retry</Button></div>;
+  const {
+    data: context,
+    isError,
+    refetch,
+  } = useQuery({
+    queryKey: ["my-context", user?.id],
+    queryFn: () => fetchContext(),
+    enabled: !!user,
+  });
+  if (isError)
+    return (
+      <div className="p-6">
+        <p>Workspace could not be loaded.</p>
+        <Button onClick={() => void refetch()}>Retry</Button>
+      </div>
+    );
   if (!user || !context) return <div className="p-6">Loading workspace…</div>;
-  if (!context.currentOrgId) return <div className="p-6">No workspace is available for this account.</div>;
+  if (!context.currentOrgId)
+    return <div className="p-6">No workspace is available for this account.</div>;
   const scope = { userId: user.id, orgId: context.currentOrgId };
   return <ScopedOutreachPage key={browserKey("outreach", scope)} scope={scope} />;
 }
@@ -86,7 +132,11 @@ function ScopedOutreachPage({ scope }: { scope: BrowserScope }) {
 
   const fetchActivity = useServerFn(getOutreachActivity);
 
-  const { data: leads, isLoading, isError: leadsError } = useQuery({
+  const {
+    data: leads,
+    isLoading,
+    isError: leadsError,
+  } = useQuery({
     queryKey: ["leads", scope.userId, scope.orgId],
     queryFn: () => fetchLeads(),
   });
@@ -98,16 +148,19 @@ function ScopedOutreachPage({ scope }: { scope: BrowserScope }) {
     queryKey: ["gmail-accounts"],
     queryFn: () => fetchAccounts(),
   });
-  const { data: sendingStatus, isError: sendingStatusError, isSuccess: sendingStatusLoaded } = useQuery({
+  const {
+    data: sendingStatus,
+    isError: sendingStatusError,
+    isSuccess: sendingStatusLoaded,
+  } = useQuery({
     queryKey: ["sending-status", context?.currentOrgId],
     queryFn: () => fetchSendingStatus({ data: { org_id: context!.currentOrgId! } }),
     enabled: !!context?.currentOrgId,
     refetchInterval: 60_000,
   });
-  // Cold outreach is Mailgun-only; Gmail connections serve reply threads.
-  const useMailgun =
-    !!sendingStatus?.mailgun_connected &&
-    (sendingStatus?.identities ?? []).some((i) => i.is_active);
+  // Outreach goes through Mailgun/Resend when set up, otherwise through Gmail.
+  const transport = sendingStatus?.transport;
+  const useMailgun = transport === "mailgun";
   // background enrichment loop handles missing emails silently
 
   const { data: activity } = useQuery({
@@ -187,7 +240,9 @@ function ScopedOutreachPage({ scope }: { scope: BrowserScope }) {
   // no longer be sent (e.g. an email that turned out bad) or is gone entirely.
   useEffect(() => {
     if (!leads || sending) return;
-    setSelected((prev) => pruneSelection(prev, leads.filter(l => l.org_id === scope.orgId) as LeadRow[]));
+    setSelected((prev) =>
+      pruneSelection(prev, leads.filter((l) => l.org_id === scope.orgId) as LeadRow[]),
+    );
   }, [leads, sending]);
   const [overrides, setOverrides] = useState<Record<string, Override>>({});
   // Edited/personal drafts survive tab switches and reloads.
@@ -196,13 +251,22 @@ function ScopedOutreachPage({ scope }: { scope: BrowserScope }) {
     const onStore = () => setOverrides(readOverrides(scope));
     window.addEventListener(OVERRIDES_EVENT, onStore);
     window.addEventListener(BROWSER_DRAFTS_EVENT, onStore);
-    return () => { window.removeEventListener(OVERRIDES_EVENT, onStore); window.removeEventListener(BROWSER_DRAFTS_EVENT, onStore); };
+    return () => {
+      window.removeEventListener(OVERRIDES_EVENT, onStore);
+      window.removeEventListener(BROWSER_DRAFTS_EVENT, onStore);
+    };
   }, []);
   const [editing, setEditing] = useState<LeadRow | null>(null);
   // Lets the user abort a batch mid-flight (during a pacing gap or between sends).
   const cancelRef = useRef(false);
   const active = useRef(true);
-  useEffect(() => { active.current = true; return () => { active.current = false; cancelRef.current = true; }; }, []);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+      cancelRef.current = true;
+    };
+  }, []);
   const [cancelling, setCancelling] = useState(false);
   function cancelSend() {
     cancelRef.current = true;
@@ -280,8 +344,7 @@ function ScopedOutreachPage({ scope }: { scope: BrowserScope }) {
     now: Date.now(),
     statusLoaded: sendingStatusLoaded,
     statusError: sendingStatusError,
-    mailgunConnected: sendingStatus?.mailgun_connected,
-    activeIdentities: (sendingStatus?.identities ?? []).filter((i) => i.is_active).length,
+    via: transport,
     unauthorized: providerUnauthorized,
     rateLimitedUntil,
     guardError,
@@ -346,7 +409,11 @@ function ScopedOutreachPage({ scope }: { scope: BrowserScope }) {
   const activeLeads = useMemo(
     () =>
       (leads ?? []).filter(
-        (l) => l.org_id === scope.orgId && l.status !== "customer" && l.status !== "closed_lost" && l.status !== "archived",
+        (l) =>
+          l.org_id === scope.orgId &&
+          l.status !== "customer" &&
+          l.status !== "closed_lost" &&
+          l.status !== "archived",
       ),
     [leads],
   );
@@ -354,7 +421,8 @@ function ScopedOutreachPage({ scope }: { scope: BrowserScope }) {
   const selectedInboxOwners = useMemo(() => {
     const owners = new Map<string, string>();
     for (const lead of leads ?? []) {
-      if (selected.has(lead.id) && lead.email) owners.set(inboxKey(lead.email, lead.org_id), lead.id);
+      if (selected.has(lead.id) && lead.email)
+        owners.set(inboxKey(lead.email, lead.org_id), lead.id);
     }
     return owners;
   }, [leads, selected]);
@@ -373,7 +441,10 @@ function ScopedOutreachPage({ scope }: { scope: BrowserScope }) {
     for (const l of list) fitById.set(l.id, stockingFit(l, myCoords ? distanceOf(l) : null));
     const rank = (l: LeadRow) => {
       if (!isCleanEmail(l.email)) return 2;
-      return sentIds.has(l.id) || emailedSet.has(l.id) || wasAddressEmailed(l.email) || l.last_contact_at
+      return sentIds.has(l.id) ||
+        emailedSet.has(l.id) ||
+        wasAddressEmailed(l.email) ||
+        l.last_contact_at
         ? 1
         : 0;
     };
@@ -406,7 +477,16 @@ function ScopedOutreachPage({ scope }: { scope: BrowserScope }) {
       return tb - ta;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeLeads, emailedSet, emailedAddressesSet, sentIds, sortNearby, myCoords, audience, fitById]);
+  }, [
+    activeLeads,
+    emailedSet,
+    emailedAddressesSet,
+    sentIds,
+    sortNearby,
+    myCoords,
+    audience,
+    fitById,
+  ]);
 
   // Cheap top-layer: the batch being sent (in send order) then the selected
   // rows float above the base order. O(n), no re-sort, so checkbox clicks are
@@ -447,8 +527,14 @@ function ScopedOutreachPage({ scope }: { scope: BrowserScope }) {
 
   const toggle = (id: string) => {
     const lead = (leads ?? []).find((l) => l.id === id);
-    if (!selected.has(id) && lead?.email && selectedInboxOwners.has(inboxKey(lead.email, lead.org_id))) {
-      toast.info("That inbox is already selected through another lead. Deselect it first to switch locations.");
+    if (
+      !selected.has(id) &&
+      lead?.email &&
+      selectedInboxOwners.has(inboxKey(lead.email, lead.org_id))
+    ) {
+      toast.info(
+        "That inbox is already selected through another lead. Deselect it first to switch locations.",
+      );
       return;
     }
     const { next, error } = toggleSelection(selected, id, {
@@ -461,9 +547,9 @@ function ScopedOutreachPage({ scope }: { scope: BrowserScope }) {
     else setSelected(next);
   };
 
-  const selectableIds = uniqueInboxLeads(emailable
-    .filter((l) => isSendable(l, sentIds, emailedSet, wasAddressEmailed)))
-    .map((l) => l.id);
+  const selectableIds = uniqueInboxLeads(
+    emailable.filter((l) => isSendable(l, sentIds, emailedSet, wasAddressEmailed)),
+  ).map((l) => l.id);
   const capacity = sendLimit === 0 ? 0 : Math.min(selectableIds.length, sendLimit);
   const allSelected = capacity > 0 && selected.size >= capacity;
   const toggleAll = () => {
@@ -493,10 +579,10 @@ function ScopedOutreachPage({ scope }: { scope: BrowserScope }) {
       subject: d.subject.trim(),
       body: d.body,
     };
-    // Project rule: cold outreach goes through Mailgun only — never Gmail.
-    if (!active.current || lead.org_id !== scope.orgId) throw new Error("Workspace changed — batch stopped.");
-    if (!useMailgun) throw new Error("No active Mailgun sending identity — add one in Settings.");
-    await sendCold({ data: { ...base, force_resend: force } });
+    if (!active.current || lead.org_id !== scope.orgId)
+      throw new Error("Workspace changed — batch stopped.");
+    if (transport === "none") throw new Error("Connect a Gmail inbox in Settings to send.");
+    await sendCold({ data: { ...base, force_resend: force, from_account: activeFrom } });
   }
 
   async function sendSelected() {
@@ -505,7 +591,10 @@ function ScopedOutreachPage({ scope }: { scope: BrowserScope }) {
       return;
     }
     const targets = emailable.filter(
-      (l) => l.org_id === scope.orgId && selected.has(l.id) && isSendable(l, sentIds, emailedSet, wasAddressEmailed),
+      (l) =>
+        l.org_id === scope.orgId &&
+        selected.has(l.id) &&
+        isSendable(l, sentIds, emailedSet, wasAddressEmailed),
     );
     if (targets.length === 0) {
       toast.error("Select at least one lead to email.");
@@ -523,7 +612,10 @@ function ScopedOutreachPage({ scope }: { scope: BrowserScope }) {
     // Keep skipped siblings selected; their records and drafts remain untouched.
     const uniqueTargets = uniqueInboxLeads(targets);
     const duplicates = targets.length - uniqueTargets.length;
-    if (duplicates) toast.info(`${duplicates} shared-inbox lead${duplicates === 1 ? "" : "s"} skipped — one email per inbox in this batch.`);
+    if (duplicates)
+      toast.info(
+        `${duplicates} shared-inbox lead${duplicates === 1 ? "" : "s"} skipped — one email per inbox in this batch.`,
+      );
     const batch = uniqueTargets.slice(0, sendLimit);
     cancelRef.current = false;
     setCancelling(false);
@@ -570,7 +662,9 @@ function ScopedOutreachPage({ scope }: { scope: BrowserScope }) {
         fail++;
         if (isProviderUnauthorized(e)) {
           setProviderUnauthorized(true);
-          toast.error("Mailgun rejected the credentials — stopping the batch. Fix the connection in Settings.");
+          toast.error(
+            `${useMailgun ? "Mailgun" : "Gmail"} rejected the credentials — stopping the batch. Fix the connection in Settings.`,
+          );
           rateLimited = true;
           cancelled = true;
           break;
@@ -633,18 +727,21 @@ function ScopedOutreachPage({ scope }: { scope: BrowserScope }) {
 
   return (
     <div className="mx-auto max-w-[1100px] space-y-5 p-4 sm:p-6 lg:p-8">
-      <RecoverBrowserDrafts scope={scope} leadIds={(leads ?? []).filter(l => l.org_id === scope.orgId).map(l => l.id)} disabled={sending} />
-      {selectionLoaded && selected.size > 0 && !sending && <p className="text-xs text-muted-foreground">Your selection is saved for this account and workspace. Sending starts only when you click Send.</p>}
+      <RecoverBrowserDrafts
+        scope={scope}
+        leadIds={(leads ?? []).filter((l) => l.org_id === scope.orgId).map((l) => l.id)}
+        disabled={sending}
+      />
+      {selectionLoaded && selected.size > 0 && !sending && (
+        <p className="text-xs text-muted-foreground">
+          Your selection is saved for this account and workspace. Sending starts only when you click
+          Send.
+        </p>
+      )}
       {queryErrors.length > 0 && (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm">
-          <span>
-            Couldn't load {queryErrors.join(", ")} — what you see may be out of date.
-          </span>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => qc.invalidateQueries()}
-          >
+          <span>Couldn't load {queryErrors.join(", ")} — what you see may be out of date.</span>
+          <Button size="sm" variant="outline" onClick={() => qc.invalidateQueries()}>
             Retry
           </Button>
         </div>
@@ -657,7 +754,6 @@ function ScopedOutreachPage({ scope }: { scope: BrowserScope }) {
           </p>
         </div>
       </div>
-
 
       {tab === "email" && audience !== "creators" && !isLoading && !leadsError && (
         <RetailerFocus
@@ -691,10 +787,26 @@ function ScopedOutreachPage({ scope }: { scope: BrowserScope }) {
                 </span>
               ) : null}
             </div>
+          ) : transport === "gmail" ? (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span className="font-medium">
+                {guard
+                  ? `${guard.sent_24h} of ${guard.daily_cap} sent today`
+                  : "Sending through Gmail"}
+              </span>
+              <span className="text-muted-foreground">
+                Sends through {activeFrom ?? "your Gmail"}, at least 5 minutes apart
+                {guard ? `, ${guard.weekly_cap} a week max` : ""}.
+              </span>
+              {nextSendIn > 0 ? (
+                <span className="text-muted-foreground">
+                  next send in <Countdown until={resumeAt} />
+                </span>
+              ) : null}
+            </div>
           ) : (
             <p className="text-muted-foreground">
-              Cold email sends through Mailgun only. Connect Mailgun and add an active sending
-              identity in Settings to send — Gmail is used for reply threads, not cold outreach.
+              Connect a Gmail inbox in Settings to send outreach.
             </p>
           )}
         </div>
@@ -719,7 +831,12 @@ function ScopedOutreachPage({ scope }: { scope: BrowserScope }) {
         </div>
       ) : null}
 
-      <OutreachNav value={tab} onChange={setTab} emailCount={emailable.length} callCount={callable.length} />
+      <OutreachNav
+        value={tab}
+        onChange={setTab}
+        emailCount={emailable.length}
+        callCount={callable.length}
+      />
 
       {tab === "email" ? (
         <>
@@ -762,7 +879,11 @@ function ScopedOutreachPage({ scope }: { scope: BrowserScope }) {
               </div>
             </div>
             <div className="ml-auto flex items-center gap-2">
-              <div role="tablist" aria-label="Show" className="flex rounded-full border border-border p-0.5">
+              <div
+                role="tablist"
+                aria-label="Show"
+                className="flex rounded-full border border-border p-0.5"
+              >
                 {(["retailers", "creators", "all"] as const).map((a) => (
                   <button
                     key={a}
@@ -772,7 +893,9 @@ function ScopedOutreachPage({ scope }: { scope: BrowserScope }) {
                     onClick={() => setAudience(a)}
                     className={
                       "rounded-full px-2.5 py-1 text-xs font-medium capitalize transition-colors " +
-                      (audience === a ? "bg-emerald/15 text-emerald" : "text-muted-foreground hover:bg-accent")
+                      (audience === a
+                        ? "bg-emerald/15 text-emerald"
+                        : "text-muted-foreground hover:bg-accent")
                     }
                   >
                     {a}
@@ -859,7 +982,8 @@ function ScopedOutreachPage({ scope }: { scope: BrowserScope }) {
 
           {guard && <SendGuardBanner guard={guard} health={health} />}
           <p className="text-xs text-muted-foreground">
-            Batch selection picks one lead per inbox. Shared inboxes are labeled; they do not verify a shared buyer or stocking interest.
+            Batch selection picks one lead per inbox. Shared inboxes are labeled; they do not verify
+            a shared buyer or stocking interest.
           </p>
 
           {isLoading ? (
@@ -935,21 +1059,48 @@ function ScopedOutreachPage({ scope }: { scope: BrowserScope }) {
                               {lead.business_name}
                             </button>
                             {sending && batchIds.includes(lead.id) && (
-                              <span className={"ml-1.5 rounded-full px-1.5 py-0.5 align-middle text-[10px] font-medium " + (sentIds.has(lead.id) ? "bg-emerald/15 text-emerald" : currentId === lead.id ? "bg-gold/15 text-gold" : "bg-muted text-muted-foreground")}>
-                                {sentIds.has(lead.id) ? "Sent ✓" : currentId === lead.id ? "Sending…" : "Queued"}
+                              <span
+                                className={
+                                  "ml-1.5 rounded-full px-1.5 py-0.5 align-middle text-[10px] font-medium " +
+                                  (sentIds.has(lead.id)
+                                    ? "bg-emerald/15 text-emerald"
+                                    : currentId === lead.id
+                                      ? "bg-gold/15 text-gold"
+                                      : "bg-muted text-muted-foreground")
+                                }
+                              >
+                                {sentIds.has(lead.id)
+                                  ? "Sent ✓"
+                                  : currentId === lead.id
+                                    ? "Sending…"
+                                    : "Queued"}
                               </span>
                             )}
-                            {!isCreatorLead(lead) && fitById.get(lead.id) && (() => {
-                              const f = fitById.get(lead.id)!;
-                              return (
-                                <span
-                                  className={"ml-1.5 shrink-0 rounded-full border px-1.5 py-0.5 align-middle text-[10px] font-medium " + (f.interest === "confirmed" ? "border-emerald/30 bg-emerald/10 text-emerald" : f.interest === "recorded" ? "border-gold/30 bg-gold/10 text-gold" : "border-border bg-muted text-muted-foreground")}
-                                  title={`Stocking fit ${f.score}/100\n${f.reasons.join("\n") || "No fit signals on file"}\n${f.interest === "confirmed" ? `Buyer confirmed: ${f.interestEvidence}` : f.interest === "recorded" ? `Interest recorded (not confirmed willingness): ${f.interestEvidence}` : "Stocking interest unverified — fit is not willingness"}`}
-                                >
-                                  Fit {f.score} · {f.interest === "confirmed" ? `confirmed — ${f.interestEvidence}` : f.interest === "recorded" ? `interest recorded — ${f.interestEvidence}` : "interest unverified"}
-                                </span>
-                              );
-                            })()}
+                            {!isCreatorLead(lead) &&
+                              fitById.get(lead.id) &&
+                              (() => {
+                                const f = fitById.get(lead.id)!;
+                                return (
+                                  <span
+                                    className={
+                                      "ml-1.5 shrink-0 rounded-full border px-1.5 py-0.5 align-middle text-[10px] font-medium " +
+                                      (f.interest === "confirmed"
+                                        ? "border-emerald/30 bg-emerald/10 text-emerald"
+                                        : f.interest === "recorded"
+                                          ? "border-gold/30 bg-gold/10 text-gold"
+                                          : "border-border bg-muted text-muted-foreground")
+                                    }
+                                    title={`Stocking fit ${f.score}/100\n${f.reasons.join("\n") || "No fit signals on file"}\n${f.interest === "confirmed" ? `Buyer confirmed: ${f.interestEvidence}` : f.interest === "recorded" ? `Interest recorded (not confirmed willingness): ${f.interestEvidence}` : "Stocking interest unverified — fit is not willingness"}`}
+                                  >
+                                    Fit {f.score} ·{" "}
+                                    {f.interest === "confirmed"
+                                      ? `confirmed — ${f.interestEvidence}`
+                                      : f.interest === "recorded"
+                                        ? `interest recorded — ${f.interestEvidence}`
+                                        : "interest unverified"}
+                                  </span>
+                                );
+                              })()}
                             {isCreatorLead(lead) && (
                               <span
                                 className="ml-1.5 shrink-0 rounded-full border border-emerald/30 bg-emerald/10 px-1.5 py-0.5 align-middle text-[10px] font-medium text-emerald"
@@ -961,7 +1112,12 @@ function ScopedOutreachPage({ scope }: { scope: BrowserScope }) {
                             {siblings.length > 1 && (
                               <span
                                 className="ml-1.5 rounded-full border border-border bg-muted px-1.5 py-0.5 align-middle text-[10px] font-medium text-muted-foreground"
-                                title={`Exact email also on: ${siblings.filter((l) => l.id !== lead.id).map((l) => l.business_name).join(", ")}\nShared inbox only — buyer identity and stocking interest are unverified. Select one lead per inbox.`}
+                                title={`Exact email also on: ${siblings
+                                  .filter((l) => l.id !== lead.id)
+                                  .map((l) => l.business_name)
+                                  .join(
+                                    ", ",
+                                  )}\nShared inbox only — buyer identity and stocking interest are unverified. Select one lead per inbox.`}
                               >
                                 Shared inbox · {siblings.length} leads
                               </span>
@@ -1002,18 +1158,23 @@ function ScopedOutreachPage({ scope }: { scope: BrowserScope }) {
                                   Other leads using this inbox
                                 </summary>
                                 <ul className="mt-1 space-y-1 pl-3">
-                                  {siblings.filter((l) => l.id !== lead.id).slice(0, 10).map((sibling) => (
-                                    <li key={sibling.id}>
-                                      <button
-                                        type="button"
-                                        className="text-left underline underline-offset-2 hover:text-emerald"
-                                        onClick={() => setQuickLead(sibling)}
-                                      >
-                                        {sibling.business_name}
-                                      </button>
-                                    </li>
-                                  ))}
-                                  {siblings.length > 11 && <li>And {siblings.length - 11} more leads</li>}
+                                  {siblings
+                                    .filter((l) => l.id !== lead.id)
+                                    .slice(0, 10)
+                                    .map((sibling) => (
+                                      <li key={sibling.id}>
+                                        <button
+                                          type="button"
+                                          className="text-left underline underline-offset-2 hover:text-emerald"
+                                          onClick={() => setQuickLead(sibling)}
+                                        >
+                                          {sibling.business_name}
+                                        </button>
+                                      </li>
+                                    ))}
+                                  {siblings.length > 11 && (
+                                    <li>And {siblings.length - 11} more leads</li>
+                                  )}
                                 </ul>
                               </details>
                             )}
@@ -1056,16 +1217,20 @@ function ScopedOutreachPage({ scope }: { scope: BrowserScope }) {
           )}
         </>
       ) : tab === "followup" ? (
-        <FollowUpLane leads={leads ?? []} orgId={context?.currentOrgId} onOpenLead={(l) => setQuickLead(l)} />
+        <FollowUpLane
+          leads={leads ?? []}
+          orgId={context?.currentOrgId}
+          onOpenLead={(l) => setQuickLead(l)}
+        />
       ) : tab === "sent" ? (
         <div className="space-y-4">
-        <CleanupLane leads={leads ?? []} onOpenLead={(l) => setQuickLead(l)} />
-        <SentEmailsPanel
-          onOpenLead={(id) => {
-            const l = leads?.find((x) => x.id === id);
-            if (l) setQuickLead(l);
-          }}
-        />
+          <CleanupLane leads={leads ?? []} onOpenLead={(l) => setQuickLead(l)} />
+          <SentEmailsPanel
+            onOpenLead={(id) => {
+              const l = leads?.find((x) => x.id === id);
+              if (l) setQuickLead(l);
+            }}
+          />
         </div>
       ) : (
         <ColdCallList
@@ -1100,5 +1265,3 @@ function ScopedOutreachPage({ scope }: { scope: BrowserScope }) {
     </div>
   );
 }
-
-

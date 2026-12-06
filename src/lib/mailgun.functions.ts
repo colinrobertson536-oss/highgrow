@@ -59,9 +59,20 @@ export const getSendingStatus = createServerFn({ method: "GET" })
       .filter((i) => i.is_active)
       .reduce((n, i) => n + Math.max(0, i.effective_cap - i.sent_today), 0);
 
+    const providerKey =
+      readiness.mailgun.byo_key || readiness.resend.byo_key || readiness.resend.gateway;
+    const { gmailInboxIds } = await import("@/server/gmail-send.server");
+    const gmailInboxes = (await gmailInboxIds()).length;
+    const transport: "mailgun" | "gmail" | "none" =
+      providerKey && identities.some((i) => i.is_active)
+        ? "mailgun"
+        : gmailInboxes > 0
+          ? "gmail"
+          : "none";
     return {
-      mailgun_connected:
-        readiness.mailgun.byo_key || readiness.resend.byo_key || readiness.resend.gateway,
+      mailgun_connected: providerKey,
+      transport,
+      gmail_inboxes: gmailInboxes,
       identities,
       remaining_today: capacity,
       since,
@@ -221,13 +232,15 @@ const sendSchema = z.object({
   body: z.string().min(1).max(50000),
   force_resend: z.boolean().optional(),
   skip_role_addresses: z.boolean().optional(),
+  /** Gmail inbox to send from when outreach goes through Gmail. */
+  from_account: z.string().max(320).nullable().optional(),
 });
 
 export const sendColdEmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => sendSchema.parse(data))
   .handler(async ({ data, context }) => {
-    const { unsubscribeUrl, normEmail, isRoleAddress, warmupCap, pacingGapMs } =
+    const { unsubscribeUrl, normEmail, isRoleAddress, warmupCap, pacingGapMs, textWithFooter } =
       await import("@/server/mailgun.server");
     const { sendOutreachEmail } = await import("@/server/transports.server");
     const { assertCanSend } = await import("@/server/send-guard.server");
@@ -278,7 +291,31 @@ export const sendColdEmail = createServerFn({ method: "POST" })
       }
     }
 
-    // 3. Pick a sending identity: active, under its warm-up cap, past its pacing gap.
+    // 3. Without a Mailgun/Resend sender, outreach goes out through Gmail.
+    //    The send guard above already holds it to the gap and daily/weekly caps.
+    const { outreachTransport } = await import("@/server/transports.server");
+    if ((await outreachTransport(supabase, data.org_id)) === "gmail") {
+      const { pickGmailInbox, sendThroughGmail } = await import("@/server/gmail-send.server");
+      const inbox = await pickGmailInbox(data.from_account);
+      if (!inbox)
+        throw new Error("Connect a Gmail inbox in Settings, or add Mailgun/Resend, to send email.");
+      const { messageId } = await sendThroughGmail({
+        accountId: inbox,
+        to: data.to,
+        subject: data.subject,
+        body: textWithFooter(data.body, unsubscribeUrl(data.org_id, target, inbox)),
+        listUnsubscribe: unsubscribeUrl(data.org_id, target, inbox),
+      });
+      await recordSend(supabase, userId, data, target, {
+        provider: "gmail",
+        messageId,
+        identityId: null,
+        from: inbox,
+      });
+      return { ok: true as const, from: inbox, message_id: messageId };
+    }
+
+    // 4. Pick a sending identity: active, under its warm-up cap, past its pacing gap.
     const { data: idents, error: identitiesError } = await supabase
       .from("sending_identities")
       .select("*")
@@ -327,7 +364,7 @@ export const sendColdEmail = createServerFn({ method: "POST" })
     ready.sort((a, b) => a.sent - b.sent || a.last - b.last);
     const chosen = ready[0].i;
 
-    // 4. Send.
+    // 5. Send.
     const unsubUrl = unsubscribeUrl(data.org_id, target, chosen.reply_to || chosen.from_email);
     const { messageId } = await sendOutreachEmail(supabase, data.org_id, {
       identity: chosen,
@@ -342,39 +379,12 @@ export const sendColdEmail = createServerFn({ method: "POST" })
       },
     });
 
-    // 5. Record it.
-    await supabase.from("email_events").insert({
-      org_id: data.org_id,
-      lead_id: data.lead_id ?? null,
-      identity_id: chosen.id,
-      provider_message_id: messageId,
-      recipient: target,
-      event: "sent",
-      detail: data.subject,
-    });
-
-    if (data.lead_id) {
-      const patch: { last_contact_at: string; status?: "contacted" } = {
-        last_contact_at: new Date().toISOString(),
-      };
-      const { data: cur } = await supabase
-        .from("leads")
-        .select("status")
-        .eq("id", data.lead_id)
-        .maybeSingle();
-      if (cur && ["new_lead", "researching", "ready_to_contact"].includes(cur.status)) {
-        patch.status = "contacted";
-      }
-      await supabase.from("leads").update(patch).eq("id", data.lead_id);
-    }
-
-    await logActivity(supabase, {
-      org_id: data.org_id,
-      lead_id: data.lead_id ?? null,
-      actor_id: userId,
-      action: "email_sent",
-      detail: `${data.subject} → ${data.to}`,
-      metadata: { provider: "mailgun", provider_message_id: messageId },
+    // 6. Record it.
+    await recordSend(supabase, userId, data, target, {
+      provider: "mailgun",
+      messageId,
+      identityId: chosen.id,
+      from: chosen.from_email,
     });
 
     return {
@@ -383,3 +393,51 @@ export const sendColdEmail = createServerFn({ method: "POST" })
       message_id: messageId,
     };
   });
+
+/** Log a sent outreach email and move an untouched lead to "contacted". */
+async function recordSend(
+  supabase: any, // eslint-disable-line @typescript-eslint/no-explicit-any -- local Supabase stand-in
+  userId: string,
+  data: z.infer<typeof sendSchema>,
+  target: string,
+  sent: {
+    provider: "gmail" | "mailgun";
+    messageId: string | null;
+    identityId: string | null;
+    from: string;
+  },
+) {
+  await supabase.from("email_events").insert({
+    org_id: data.org_id,
+    lead_id: data.lead_id ?? null,
+    identity_id: sent.identityId,
+    provider_message_id: sent.messageId,
+    recipient: target,
+    event: "sent",
+    detail: data.subject,
+  });
+
+  if (data.lead_id) {
+    const patch: { last_contact_at: string; status?: "contacted" } = {
+      last_contact_at: new Date().toISOString(),
+    };
+    const { data: cur } = await supabase
+      .from("leads")
+      .select("status")
+      .eq("id", data.lead_id)
+      .maybeSingle();
+    if (cur && ["new_lead", "researching", "ready_to_contact"].includes(cur.status)) {
+      patch.status = "contacted";
+    }
+    await supabase.from("leads").update(patch).eq("id", data.lead_id);
+  }
+
+  await logActivity(supabase, {
+    org_id: data.org_id,
+    lead_id: data.lead_id ?? null,
+    actor_id: userId,
+    action: "email_sent",
+    detail: `${data.subject} → ${data.to}`,
+    metadata: { provider: sent.provider, provider_message_id: sent.messageId, from: sent.from },
+  });
+}

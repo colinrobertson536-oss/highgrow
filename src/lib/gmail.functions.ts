@@ -39,40 +39,6 @@ function decodeBase64Url(input: string): string {
   }
 }
 
-// Base64 (standard, not url-safe) of a UTF-8 string.
-function base64Utf8(input: string): string {
-  const bytes = new TextEncoder().encode(input);
-  let binary = "";
-  bytes.forEach((b) => (binary += String.fromCharCode(b)));
-  return btoa(binary);
-}
-
-// Email headers must be pure ASCII — non-ASCII (em dash, curly quotes, etc.)
-// must be sent as an RFC 2047 encoded-word, or clients render mojibake
-// like "Ã¢Â€Â—". ASCII-only values are passed through untouched.
-function encodeHeaderWord(value: string): string {
-  // eslint-disable-next-line no-control-regex -- ASCII range check by design
-  if (/^[\x00-\x7F]*$/.test(value)) return value;
-  return `=?UTF-8?B?${base64Utf8(value)}?=`;
-}
-
-function buildRawEmail(opts: { to: string; subject: string; body: string }): string {
-  const isHtml = /<[a-z][\s\S]*>/i.test(opts.body);
-  const contentType = isHtml ? 'text/html; charset="UTF-8"' : 'text/plain; charset="UTF-8"';
-  // Base64-encode the body so 8-bit UTF-8 characters travel intact.
-  const bodyB64 = base64Utf8(opts.body).replace(/(.{76})/g, "$1\r\n");
-  const lines = [
-    `To: ${opts.to}`,
-    `Subject: ${encodeHeaderWord(opts.subject)}`,
-    "MIME-Version: 1.0",
-    `Content-Type: ${contentType}`,
-    "Content-Transfer-Encoding: base64",
-    "",
-    bodyB64,
-  ];
-  return base64Url(lines.join("\r\n"));
-}
-
 async function fetchProfile(
   gmailAuth: string,
   gmailKey: string,
@@ -150,17 +116,6 @@ function normEmail(raw: string): string {
   return `${base}@${domain}`;
 }
 
-// Per-account 429 pause map, in-memory. Survives within a single worker.
-const accountPausedUntil = new Map<string, number>();
-
-export function getPausedAccounts(): { id: string; until: number }[] {
-  const now = Date.now();
-  return Array.from(accountPausedUntil.entries())
-    .filter(([, until]) => until > now)
-    .map(([id, until]) => ({ id, until }));
-}
-
-// ---- Send an email through a connected Gmail account ----
 export const sendGmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => sendSchema.parse(data))
@@ -175,14 +130,8 @@ export const sendGmail = createServerFn({ method: "POST" })
     const { assertCanSend } = await import("@/server/send-guard.server");
     await assertCanSend(context.supabase, data.org_id);
 
-    const chosen = keys.find((k) => k.id === data.from_account) ?? keys[0];
-
-    // Rate-limit gate: if this inbox was told to back off by Google, honor it.
-    const pausedUntil = accountPausedUntil.get(chosen.id) ?? 0;
-    if (pausedUntil > Date.now()) {
-      const mins = Math.max(1, Math.ceil((pausedUntil - Date.now()) / 60_000));
-      throw new Error(`Gmail is rate-limited on this inbox. Try again in ~${mins} min.`);
-    }
+    const { pickGmailInbox, sendThroughGmail } = await import("@/server/gmail-send.server");
+    const chosenId = (await pickGmailInbox(data.from_account)) ?? keys[0].id;
 
     // Server-side dedupe: if we've already emailed this address on this org and
     // the caller didn't explicitly ask to resend, refuse. Prevents accidental
@@ -206,50 +155,12 @@ export const sendGmail = createServerFn({ method: "POST" })
       }
     }
 
-    const raw = buildRawEmail({
+    const { messageId } = await sendThroughGmail({
+      accountId: chosenId,
       to: data.to,
       subject: data.subject,
       body: data.body,
     });
-
-    const res = await gmailFetch(`${GATEWAY_URL}/users/me/messages/send`, {
-      method: "POST",
-      headers: {
-        "X-Connection-Api-Key": chosen.key,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ raw }),
-    });
-
-    if (!res.ok) {
-      const text = await res.text();
-      if (res.status === 403 && /insufficient/i.test(text)) {
-        throw new Error("Gmail send permission is missing. Reconnect Gmail with send access.");
-      }
-      if (res.status === 429) {
-        // Parse "Retry after 2026-07-23T05:10:26.637Z" from Google's body.
-        let until = Date.now() + 60 * 60 * 1000; // default: 1h back-off
-        const isoMatch = text.match(/Retry after (\d{4}-\d{2}-\d{2}T[\d:.]+Z)/);
-        if (isoMatch) {
-          const t = Date.parse(isoMatch[1]);
-          if (Number.isFinite(t)) until = t;
-        } else {
-          const retryAfter = res.headers.get("Retry-After");
-          if (retryAfter) {
-            const secs = Number(retryAfter);
-            if (Number.isFinite(secs)) until = Date.now() + secs * 1000;
-          }
-        }
-        accountPausedUntil.set(chosen.id, until);
-        throw new Error(
-          `Gmail is rate-limited on this inbox. Paused sending until ${new Date(until).toLocaleTimeString()}.`,
-        );
-      }
-      throw new Error(`Gmail send failed (${res.status}): ${text.slice(0, 240)}`);
-    }
-
-    // Successful send — clear any stale pause.
-    accountPausedUntil.delete(chosen.id);
 
     const { supabase, userId } = context;
     if (data.lead_id) {
@@ -273,16 +184,26 @@ export const sendGmail = createServerFn({ method: "POST" })
       actor_id: userId,
       action: "email_sent",
       detail: `${data.subject} → ${data.to}`,
+      metadata: { provider: "gmail", provider_message_id: messageId, from: chosenId },
+    });
+    await supabase.from("email_events").insert({
+      org_id: data.org_id,
+      lead_id: data.lead_id ?? null,
+      provider_message_id: messageId,
+      recipient: normEmail(data.to),
+      event: "sent",
+      detail: data.subject,
     });
 
-    return { ok: true as const };
+    return { ok: true as const, from: chosenId };
   });
 
 // ---- Report per-inbox rate-limit status ----
 export const getSendStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async () => {
-    return { paused: getPausedAccounts() };
+    const { pausedGmailAccounts } = await import("@/server/gmail-send.server");
+    return { paused: pausedGmailAccounts() };
   });
 
 // ---------------- Google Meet detection ----------------

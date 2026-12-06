@@ -40,7 +40,7 @@ Turn the Lovable-hosted **highgrow-connect** CRM into a free, open-source deskto
 6. **Development continues on Windows** after Phase 0. Commands in the README must work in PowerShell, and any native module must have Windows prebuilds.
 7. **Database: PGlite, not SQLite** (decided in Phase 1). PGlite is real Postgres compiled to WebAssembly, so the original 20 migrations, arrays, JSON columns and triggers run unchanged, and there are no native modules to build per platform.
 
-**Status (2026-12-05):** Phases 0–2 done, Phase 3 done for macOS arm64 (local `npm run dist:mac`; Windows/CI builds still to do), Phase 4 mostly done (Gmail via your own OAuth client, Mailgun/Resend direct, mailto unsubscribe honored by reply sync), Phase 5 import/export done. 223 tests pass.
+**Status (2026-12-05):** Phases 0–2 done, Phase 3 done for macOS arm64 (local `npm run dist:mac`; Windows/CI builds still to do), Phase 4 mostly done (Gmail via your own OAuth client, Mailgun/Resend direct, mailto unsubscribe honored by reply sync), Phase 5 import/export done. 224 tests pass.
 
 ---
 

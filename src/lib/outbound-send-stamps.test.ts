@@ -31,7 +31,7 @@ describe("proven send-event deduplication", () => {
           { occurred_at: at, provider_message_id: "m1" },
           { occurred_at: at, provider_message_id: "m2" },
         ],
-        [{ created_at: at, metadata: { provider: "gmail", provider_message_id: "m1" } }],
+        [{ created_at: at, metadata: { provider: "resend", provider_message_id: "m1" } }],
       ),
     ).toHaveLength(3);
   });

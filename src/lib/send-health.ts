@@ -1,5 +1,5 @@
 // Cold-outreach send health, split into two independent checks:
-//   provider — can the sending service (Mailgun, per project rule) accept mail?
+//   provider — is a sender ready (Mailgun/Resend, or the user's Gmail)?
 //   capacity — do the account-protection caps and pacing allow a send?
 // "Healthy" is only reported when BOTH are known-good.
 
@@ -10,8 +10,8 @@ export type SendHealthInput = {
   now: number;
   statusLoaded: boolean;
   statusError: boolean;
-  mailgunConnected: boolean | undefined;
-  activeIdentities: number;
+  /** How outreach goes out; undefined while loading. */
+  via: "mailgun" | "gmail" | "none" | undefined;
   /** Set after a provider 401/403 during this session. */
   unauthorized: boolean;
   /** Epoch ms until which the provider told us to back off (429). */
@@ -28,18 +28,26 @@ export type SendHealth = {
   providerLabel: string;
 };
 
-const PROVIDER_LABEL: Record<ProviderState, string> = {
-  ok: "Mailgun connected",
-  unknown: "Sending service status unknown",
-  not_configured: "No active Mailgun sending identity",
-  unauthorized: "Mailgun rejected the credentials",
-  rate_limited: "Mailgun is rate limiting — waiting",
-};
+function providerLabel(state: ProviderState, via: SendHealthInput["via"]): string {
+  const name = via === "gmail" ? "Gmail" : "Mailgun";
+  switch (state) {
+    case "ok":
+      return via === "gmail" ? "Sending through Gmail" : "Mailgun connected";
+    case "unknown":
+      return "Sending service status unknown";
+    case "not_configured":
+      return "No way to send yet — connect a Gmail inbox in Settings";
+    case "unauthorized":
+      return `${name} rejected the credentials`;
+    case "rate_limited":
+      return `${name} is rate limiting — waiting`;
+  }
+}
 
 export function computeSendHealth(i: SendHealthInput): SendHealth {
   let provider: ProviderState;
-  if (!i.statusLoaded || i.statusError || i.mailgunConnected === undefined) provider = "unknown";
-  else if (!i.mailgunConnected || i.activeIdentities === 0) provider = "not_configured";
+  if (!i.statusLoaded || i.statusError || i.via === undefined) provider = "unknown";
+  else if (i.via === "none") provider = "not_configured";
   else if (i.unauthorized) provider = "unauthorized";
   else if (i.rateLimitedUntil > i.now) provider = "rate_limited";
   else provider = "ok";
@@ -56,7 +64,7 @@ export function computeSendHealth(i: SendHealthInput): SendHealth {
     healthy: provider === "ok" && capacity === "ok",
     // Pacing is fine: the batch loop waits out the gap itself.
     canSend: provider === "ok" && (capacity === "ok" || capacity === "pacing"),
-    providerLabel: PROVIDER_LABEL[provider],
+    providerLabel: providerLabel(provider, i.via),
   };
 }
 

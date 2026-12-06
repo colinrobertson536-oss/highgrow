@@ -7,8 +7,7 @@ const okInput: SendHealthInput = {
   now: 1_000,
   statusLoaded: true,
   statusError: false,
-  mailgunConnected: true,
-  activeIdentities: 1,
+  via: "mailgun",
   unauthorized: false,
   rateLimitedUntil: 0,
   guardError: false,
@@ -20,13 +19,18 @@ describe("send health", () => {
     expect(computeSendHealth(okInput)).toMatchObject({ healthy: true, canSend: true });
   });
   it("never healthy when provider status is unknown", () => {
-    const h = computeSendHealth({ ...okInput, statusLoaded: false, mailgunConnected: undefined });
+    const h = computeSendHealth({ ...okInput, statusLoaded: false, via: undefined });
     expect(h.provider).toBe("unknown");
     expect(h.healthy).toBe(false);
     expect(h.canSend).toBe(false);
   });
-  it("blocks sending with no active Mailgun identity even with cap headroom", () => {
-    const h = computeSendHealth({ ...okInput, activeIdentities: 0 });
+  it("allows sending through Gmail when no Mailgun sender is set up", () => {
+    const h = computeSendHealth({ ...okInput, via: "gmail" });
+    expect(h.canSend).toBe(true);
+    expect(h.providerLabel).toMatch(/Gmail/);
+  });
+  it("blocks sending when there's no sender at all, even with cap headroom", () => {
+    const h = computeSendHealth({ ...okInput, via: "none" });
     expect(h.provider).toBe("not_configured");
     expect(h.canSend).toBe(false);
   });

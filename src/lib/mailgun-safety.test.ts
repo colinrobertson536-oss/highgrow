@@ -21,12 +21,14 @@ vi.mock("@/lib/blocklist", () => ({ isBlockedEmail: () => false }));
 vi.mock("@/server/send-guard.server", () => ({ assertCanSend: vi.fn() }));
 vi.mock("@/server/transports.server", () => ({
   sendOutreachEmail: mocks.send,
+  outreachTransport: async () => "provider",
   providerReadiness: async () => ({
     mailgun: { byo_key: true, gateway: false },
     resend: { byo_key: false, gateway: false },
   }),
 }));
 vi.mock("@/server/mailgun.server", () => ({
+  textWithFooter: (body: string) => body,
   normEmail: (v: string) => v.trim().toLowerCase(),
   makeUnsubToken: () => "test",
   appOrigin: () => "https://example.com",
@@ -115,7 +117,7 @@ describe("Mailgun preflight", () => {
     expect(logActivity).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
-        metadata: { provider: "mailgun", provider_message_id: "test-message" },
+        metadata: expect.objectContaining({ provider: "mailgun", provider_message_id: "test-message" }),
       }),
     );
   });

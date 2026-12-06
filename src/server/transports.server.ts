@@ -160,3 +160,22 @@ export async function providerReadiness(supabase: SupabaseClient, orgId: string)
     resend: { byo_key: !!rs, gateway: !!process.env.RESEND_API_KEY },
   };
 }
+
+/**
+ * How cold outreach goes out: Mailgun/Resend when a key and an active sending
+ * identity are set up, otherwise the user's connected Gmail.
+ */
+export async function outreachTransport(
+  supabase: SupabaseClient,
+  orgId: string,
+): Promise<"provider" | "gmail"> {
+  const ready = await providerReadiness(supabase, orgId);
+  if (!ready.mailgun.byo_key && !ready.resend.byo_key && !ready.resend.gateway) return "gmail";
+  const { data } = await supabase
+    .from("sending_identities")
+    .select("id")
+    .eq("org_id", orgId)
+    .eq("is_active", true)
+    .limit(1);
+  return (data ?? []).length > 0 ? "provider" : "gmail";
+}
