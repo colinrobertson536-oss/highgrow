@@ -35,7 +35,7 @@ function decodeBase64Url(input: string): string {
 async function fetchProfile(
   gmailAuth: string,
   gmailKey: string,
-): Promise<{ email: string | null; error: string | null }> {
+): Promise<{ email: string | null; error: string | null; rateLimited?: boolean }> {
   try {
     const res = await gmailFetch(`${GATEWAY_URL}/users/me/profile`, {
       headers: {
@@ -52,7 +52,7 @@ async function fetchProfile(
         : res.status === 401 || res.status === 403
           ? "Authorization expired or revoked — reconnect this inbox."
           : `Gmail returned ${res.status}.`;
-      return { email: null, error: detail ? `${reason} (${detail})` : reason };
+      return { email: null, error: detail ? `${reason} (${detail})` : reason, rateLimited };
     }
     const j = (await res.json()) as { emailAddress?: string };
     return { email: j.emailAddress ?? null, error: null };
@@ -74,11 +74,13 @@ export const getGmailAccounts = createServerFn({ method: "GET" })
     const accounts = await Promise.all(
       keys.map(async (k) => {
         const p = await fetchProfile(gmailAuth, k.key);
+        // A brief per-minute rate limit doesn't make the inbox unusable, and
+        // must not silently switch which inbox mail is sent from.
         return {
           id: k.id,
-          email: p.email ?? "Connected inbox",
-          ok: p.error === null,
-          error: p.error,
+          email: p.email ?? k.id,
+          ok: p.error === null || !!p.rateLimited,
+          error: p.rateLimited ? null : p.error,
         };
       }),
     );
@@ -1278,13 +1280,21 @@ export const syncSentFromGmail = createServerFn({ method: "POST" })
     // hit: leadId -> { subject, when } (keep latest)
     const hits = new Map<string, { subject: string; when: string; email: string }>();
 
+    const { getSetting, setSetting } = await import("@/server/settings/settings.server");
+    const syncStarted = Math.floor(Date.now() / 1000);
     for (const { key } of keys) {
+      // After the first pass, read only mail sent since the last sync (with a
+      // 10-minute overlap) instead of re-reading a year of sent mail each time.
+      const cursorKey = `gmail.sent_scan_after.${key}` as const;
+      const since = Number(await getSetting(cursorKey));
+      const query = since > 0 ? `in:sent after:${since - 600}` : "in:sent newer_than:365d";
+      let complete = true;
       let pageToken: string | undefined;
       let pages = 0;
       // Cap at ~1000 messages/inbox (5 pages of 200) to stay fast.
       while (pages < 5) {
         const url = new URL(`${GATEWAY_URL}/users/me/messages`);
-        url.searchParams.set("q", "in:sent newer_than:365d");
+        url.searchParams.set("q", query);
         url.searchParams.set("maxResults", "200");
         if (pageToken) url.searchParams.set("pageToken", pageToken);
         const res = await gmailFetch(url.toString(), {
@@ -1292,7 +1302,10 @@ export const syncSentFromGmail = createServerFn({ method: "POST" })
             "X-Connection-Api-Key": key,
           },
         });
-        if (!res.ok) break;
+        if (!res.ok) {
+          complete = false;
+          break;
+        }
         const list = (await res.json()) as {
           messages?: { id: string }[];
           nextPageToken?: string;
@@ -1308,7 +1321,10 @@ export const syncSentFromGmail = createServerFn({ method: "POST" })
               },
             },
           );
-          if (!mr.ok) continue;
+          if (!mr.ok) {
+            complete = false;
+            continue;
+          }
           const msg = (await mr.json()) as {
             internalDate?: string;
             payload?: { headers?: { name?: string; value?: string }[] };
@@ -1346,6 +1362,8 @@ export const syncSentFromGmail = createServerFn({ method: "POST" })
         pages++;
         if (!pageToken) break;
       }
+      // The first pass is capped at 1,000 messages; older mail is left unsynced on purpose.
+      if (complete) await setSetting(cursorKey, String(syncStarted));
     }
 
     if (hits.size === 0) return { scanned, added: 0 };

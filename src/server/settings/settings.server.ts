@@ -21,7 +21,8 @@ export const SETTING_KEYS = {
 export type SettingKey =
   | (typeof SETTING_KEYS)[keyof typeof SETTING_KEYS]
   | `gmail.token.${string}`
-  | `gmail.reply_scan_after.${string}`;
+  | `gmail.reply_scan_after.${string}`
+  | `gmail.sent_scan_after.${string}`;
 
 const SECRET_KEYS = new Set<string>([
   SETTING_KEYS.aiApiKey,
