@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, Outlet, useChildMatches } from "@tanstack/react-router";
 import { ArrowLeft as ArrowLeftBack } from "lucide-react";
 import { useDeferredValue, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
@@ -145,7 +145,14 @@ const priorityTone: Record<LeadPriority, string> = {
   low: "bg-muted text-muted-foreground border-border",
 };
 
+/** /leads/<id> is a child route: show the lead page instead of the list. */
 function LeadsPage() {
+  const childMatches = useChildMatches();
+  if (childMatches.length > 0) return <Outlet />;
+  return <LeadsList />;
+}
+
+function LeadsList() {
   const fetchLeads = useServerFn(getLeads);
   const fetchContext = useServerFn(getMyContext);
   const runImport = useServerFn(importLeads);

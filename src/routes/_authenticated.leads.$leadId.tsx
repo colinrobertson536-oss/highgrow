@@ -32,6 +32,7 @@ import { createTask, updateTask, deleteTask } from "@/lib/tasks.functions";
 import { createContact, updateContact, deleteContact } from "@/lib/contacts.functions";
 import { getAttachments, createAttachment, deleteAttachment } from "@/lib/attachments.functions";
 import { sendGmail } from "@/lib/gmail.functions";
+import { useSendFrom } from "@/lib/send-from-store";
 import { generateDrafts } from "@/lib/email-drafts";
 import { TagInput } from "@/components/app/TagInput";
 import { ACTIVITY_LABEL } from "@/lib/activity";
@@ -926,6 +927,8 @@ function EmailTab({ lead }: { lead: LeadForMerge }) {
   const qc = useQueryClient();
   const log = useServerFn(logEvent);
   const send = useServerFn(sendGmail);
+  // The inbox picked under Settings → "Sends from here".
+  const sendFrom = useSendFrom();
 
   const drafts = useMemo(() => generateDrafts(lead), [lead]);
   const [variant, setVariant] = useState(0);
@@ -944,7 +947,7 @@ function EmailTab({ lead }: { lead: LeadForMerge }) {
   const shuffle = () => applyDraft((variant + 1) % drafts.length);
 
   const sendM = useMutation({
-    mutationFn: () =>
+    mutationFn: (force: boolean = false) =>
       send({
         data: {
           org_id: lead.org_id,
@@ -952,6 +955,8 @@ function EmailTab({ lead }: { lead: LeadForMerge }) {
           to: to.trim(),
           subject: subject.trim(),
           body,
+          from_account: sendFrom,
+          force_resend: force,
         },
       }),
     onSuccess: () => {
@@ -959,7 +964,15 @@ function EmailTab({ lead }: { lead: LeadForMerge }) {
       qc.invalidateQueries({ queryKey: ["lead", lead.id] });
       qc.invalidateQueries({ queryKey: ["leads"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error, force) => {
+      // The server refuses repeat emails to an address unless asked to resend.
+      if (!force && /^Already emailed/.test(e.message)) {
+        if (window.confirm(`You've emailed ${to.trim()} before. Send this email anyway?`))
+          sendM.mutate(true);
+        return;
+      }
+      toast.error(e.message);
+    },
   });
 
   const handleCopy = async () => {
@@ -1042,7 +1055,7 @@ function EmailTab({ lead }: { lead: LeadForMerge }) {
 
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs text-muted-foreground">
-            Auto-written for this lead. Tweak it, then send from your connected Gmail.
+            Auto-written for this lead. Tweak it, then send from {sendFrom ?? "your connected Gmail"}.
           </p>
           <div className="flex gap-2">
             <Button
@@ -1057,7 +1070,7 @@ function EmailTab({ lead }: { lead: LeadForMerge }) {
               variant="hero"
               size="sm"
               disabled={!canSend || sendM.isPending}
-              onClick={() => sendM.mutate()}
+              onClick={() => sendM.mutate(false)}
             >
               {sendM.isPending ? (
                 <Skeleton className="h-4 w-4 rounded-full" />

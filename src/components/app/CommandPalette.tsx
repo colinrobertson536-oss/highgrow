@@ -47,9 +47,9 @@ export function CommandPalette({
     navigate({ to });
   };
 
-  const openLead = (_id: string) => {
+  const openLead = (id: string) => {
     onOpenChange(false);
-    navigate({ to: "/leads" });
+    navigate({ to: "/leads/$leadId", params: { leadId: id } });
   };
 
   return (

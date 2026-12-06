@@ -15,6 +15,7 @@ import {
   Loader2,
   Plus,
 } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -115,6 +116,14 @@ export function LeadQuickView({
                   {shownPriority} priority
                   {distanceMeters != null && <span className="ml-1 opacity-70">· by distance</span>}
                 </Badge>
+                <Link
+                  to="/leads/$leadId"
+                  params={{ leadId: lead.id }}
+                  onClick={onClose}
+                  className="ml-auto text-xs font-medium text-emerald hover:underline"
+                >
+                  Open full page →
+                </Link>
                 {(lead.tags ?? []).slice(0, 3).map((t) => (
                   <span
                     key={t}

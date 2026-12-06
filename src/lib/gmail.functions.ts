@@ -85,12 +85,15 @@ async function fetchProfile(
     });
     if (!res.ok) {
       const detail = (await res.text().catch(() => "")).slice(0, 200);
-      const reason =
-        res.status === 401 || res.status === 403
+      // Gmail reports per-minute quota limits as 403 (rateLimitExceeded /
+      // "Quota exceeded"), which is not an authorization problem.
+      const rateLimited =
+        res.status === 429 || /quota exceeded|rate ?limit/i.test(detail);
+      const reason = rateLimited
+        ? "Rate limited by Gmail — this clears on its own in a minute or two."
+        : res.status === 401 || res.status === 403
           ? "Authorization expired or revoked — reconnect this inbox."
-          : res.status === 429
-            ? "Rate limited by Gmail — try again shortly."
-            : `Gmail returned ${res.status}.`;
+          : `Gmail returned ${res.status}.`;
       return { email: null, error: detail ? `${reason} (${detail})` : reason };
     }
     const j = (await res.json()) as { emailAddress?: string };
