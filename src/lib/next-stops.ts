@@ -24,15 +24,23 @@ export function nextStops<T extends ScheduledStop>(
       ? haversineMeters(here.lat, here.lng, lead.latitude, lead.longitude)
       : Infinity;
   const open = tasks.filter((t) => t.status === "open");
-  const visits = open.filter((t) => t.task_type === "visit_store")
+  const visits = open
+    .filter((t) => t.task_type === "visit_store")
     .map((task) => ({ task, meters: distance(task.leads) }))
-    .sort((a, b) => (a.meters - b.meters) || (a.task.due_date ?? "9999").localeCompare(b.task.due_date ?? "9999"));
-  const meetings = open.filter((t) => t.task_type === "meeting" && t.due_date && new Date(t.due_date) >= now)
+    .sort(
+      (a, b) =>
+        a.meters - b.meters || (a.task.due_date ?? "9999").localeCompare(b.task.due_date ?? "9999"),
+    );
+  const meetings = open
+    .filter((t) => t.task_type === "meeting" && t.due_date && new Date(t.due_date) >= now)
     .sort((a, b) => (a.due_date ?? "").localeCompare(b.due_date ?? ""));
-  const nearbyEvents = events.filter((e) => new Date(`${e.end}T23:59:59`) >= dayStart)
+  const nearbyEvents = events
+    .filter((e) => new Date(`${e.end}T23:59:59`) >= dayStart)
     .flatMap((event) => {
       const coords = eventCoords(event);
-      return coords ? [{ event, meters: haversineMeters(here.lat, here.lng, coords.lat, coords.lng) }] : [];
+      return coords
+        ? [{ event, meters: haversineMeters(here.lat, here.lng, coords.lat, coords.lng) }]
+        : [];
     })
     .sort((a, b) => a.meters - b.meters || a.event.start.localeCompare(b.event.start));
   return { visits, meetings, nearbyEvents };

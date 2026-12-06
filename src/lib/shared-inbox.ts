@@ -7,9 +7,7 @@ export function inboxKey(email?: string | null, orgId?: string | null): string {
   return orgId ? JSON.stringify([orgId, address]) : address;
 }
 
-export function groupByInbox<T extends InboxLead>(
-  leads: readonly T[],
-): Map<string, T[]> {
+export function groupByInbox<T extends InboxLead>(leads: readonly T[]): Map<string, T[]> {
   const groups = new Map<string, T[]>();
   for (const lead of leads) {
     const key = inboxKey(lead.email, lead.org_id);
@@ -22,9 +20,7 @@ export function groupByInbox<T extends InboxLead>(
 }
 
 /** Preserve the caller's order and records; skip blank addresses and repeated inboxes. */
-export function uniqueInboxLeads<T extends InboxLead>(
-  leads: readonly T[],
-): T[] {
+export function uniqueInboxLeads<T extends InboxLead>(leads: readonly T[]): T[] {
   const seen = new Set<string>();
   return leads.filter((lead) => {
     const key = inboxKey(lead.email, lead.org_id);

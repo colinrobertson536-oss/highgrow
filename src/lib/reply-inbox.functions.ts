@@ -20,7 +20,10 @@ export const getReplyInboxStates = createServerFn({ method: "GET" })
       if (error) throw new Error(error.message);
       for (const row of rows ?? []) {
         if (row.lead_id && !states[row.lead_id]) {
-          states[row.lead_id] = { action: row.action as (typeof actions)[number], at: row.created_at };
+          states[row.lead_id] = {
+            action: row.action as (typeof actions)[number],
+            at: row.created_at,
+          };
         }
       }
       if ((rows ?? []).length < 1000) break;
@@ -30,7 +33,9 @@ export const getReplyInboxStates = createServerFn({ method: "GET" })
 
 export const setReplyInboxState = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => z.object({ lead_id: z.string().uuid(), action: z.enum(actions) }).parse(data))
+  .inputValidator((data: unknown) =>
+    z.object({ lead_id: z.string().uuid(), action: z.enum(actions) }).parse(data),
+  )
   .handler(async ({ context, data }) => {
     const { data: lead, error: leadError } = await context.supabase
       .from("leads")

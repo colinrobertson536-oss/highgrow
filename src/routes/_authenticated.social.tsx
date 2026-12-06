@@ -5,8 +5,28 @@ import { RouteError } from "@/components/app/RouteError";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ExternalLink, Mail, Loader2, Sparkles, RefreshCw, Briefcase, Linkedin, Send, Check, X } from "lucide-react";
-import { discoverIndustryLeaders, getRecommendedCreators, getDiscoveredCreators, parseFollowers, MIN_CREATOR_FOLLOWERS, setLeaderContactStatus, pushCreatorsToOutreach, type DiscoveredCreator } from "@/lib/social.functions";
+import {
+  ExternalLink,
+  Mail,
+  Loader2,
+  Sparkles,
+  RefreshCw,
+  Briefcase,
+  Linkedin,
+  Send,
+  Check,
+  X,
+} from "lucide-react";
+import {
+  discoverIndustryLeaders,
+  getRecommendedCreators,
+  getDiscoveredCreators,
+  parseFollowers,
+  MIN_CREATOR_FOLLOWERS,
+  setLeaderContactStatus,
+  pushCreatorsToOutreach,
+  type DiscoveredCreator,
+} from "@/lib/social.functions";
 import { getMyContext } from "@/lib/crm.functions";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -18,7 +38,6 @@ import {
   readDismissed,
   writeDismissed,
 } from "@/lib/social-cache";
-
 
 export const Route = createFileRoute("/_authenticated/social")({
   head: () => ({

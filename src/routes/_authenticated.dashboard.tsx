@@ -124,7 +124,6 @@ function DashboardPage() {
     },
   });
 
-
   return (
     <div className="mx-auto max-w-[1400px] space-y-6 p-4 sm:p-6 lg:p-8">
       <div className="flex flex-wrap items-end justify-between gap-2">
@@ -134,22 +133,33 @@ function DashboardPage() {
             Here's what's happening across your wholesale accounts.
           </p>
         </div>
-        <Button variant="link" size="sm" asChild><Link to="/pipeline">Open full board →</Link></Button>
+        <Button variant="link" size="sm" asChild>
+          <Link to="/pipeline">Open full board →</Link>
+        </Button>
       </div>
 
-      <div role="tablist" aria-label="Main sections" className="flex gap-1 border-b border-border pb-2">
+      <div
+        role="tablist"
+        aria-label="Main sections"
+        className="flex gap-1 border-b border-border pb-2"
+      >
         {[
           { label: "Leads", to: "/leads" },
           { label: "Pipeline", to: "/pipeline" },
           { label: "Tasks", to: "/tasks" },
         ].map((tab) => (
-          <Button key={tab.to} role="tab" variant="ghost" size="sm" asChild
-            className="shrink-0 font-semibold hover:bg-emerald/10 hover:text-emerald">
+          <Button
+            key={tab.to}
+            role="tab"
+            variant="ghost"
+            size="sm"
+            asChild
+            className="shrink-0 font-semibold hover:bg-emerald/10 hover:text-emerald"
+          >
             <Link to={tab.to}>{tab.label}</Link>
           </Button>
         ))}
       </div>
-
 
       {isLoading || !data ? (
         <LoadingState />
@@ -157,9 +167,6 @@ function DashboardPage() {
         <>
           <HotLeadBanner leads={allLeads} onOpen={setQuickLead} />
           <NextActionStrip leads={allLeads} onOpen={setQuickLead} />
-
-
-
 
           <div className="grid gap-6 lg:grid-cols-3">
             <div className="space-y-6 lg:col-span-2">
@@ -732,4 +739,3 @@ function LoadingState() {
     </div>
   );
 }
-

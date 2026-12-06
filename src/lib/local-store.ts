@@ -10,7 +10,11 @@ export function readJSON<T>(key: string, fallback: T): T {
 }
 export function writeJSON(key: string, value: unknown) {
   if (typeof localStorage === "undefined") return;
-  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* quota / private mode */ }
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* quota / private mode */
+  }
 }
 export function readSet(key: string): Set<string> {
   const arr = readJSON<unknown>(key, []);

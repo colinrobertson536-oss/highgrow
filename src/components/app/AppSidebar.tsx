@@ -1,13 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import {
-  LayoutDashboard,
-  Compass,
-  Mail,
-  Share2,
-  CalendarDays,
-  Map,
-  Settings,
-} from "lucide-react";
+import { LayoutDashboard, Compass, Mail, Share2, CalendarDays, Map, Settings } from "lucide-react";
 
 import {
   Sidebar,

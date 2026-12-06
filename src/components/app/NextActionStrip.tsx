@@ -35,12 +35,18 @@ export function NextActionStrip({ leads, onOpen }: { leads: L[]; onOpen: (l: any
   };
   const callM = useMutation({
     mutationFn: (id: string) => call({ data: { id } }),
-    onSuccess: () => { toast.success("Call logged"); refresh(); },
+    onSuccess: () => {
+      toast.success("Call logged");
+      refresh();
+    },
     onError: (e: Error) => toast.error(e.message),
   });
   const doneM = useMutation({
     mutationFn: (id: string) => update({ data: { id, next_follow_up: null } }),
-    onSuccess: () => { toast.success("Follow-up cleared"); refresh(); },
+    onSuccess: () => {
+      toast.success("Follow-up cleared");
+      refresh();
+    },
     onError: (e: Error) => toast.error(e.message),
   });
 
@@ -54,7 +60,12 @@ export function NextActionStrip({ leads, onOpen }: { leads: L[]; onOpen: (l: any
     const replies = leads.filter((l) => l.status === "replied").slice(0, 5);
     const c = loc.coords ?? FALLBACK_COORDS;
     const nearby = leads
-      .filter((l) => (l.status === "new_lead" || l.status === "researching") && l.latitude != null && l.longitude != null)
+      .filter(
+        (l) =>
+          (l.status === "new_lead" || l.status === "researching") &&
+          l.latitude != null &&
+          l.longitude != null,
+      )
       .map((l) => ({ l, d: haversineMeters(c.lat, c.lng, l.latitude!, l.longitude!) }))
       .sort((a, b) => a.d - b.d)
       .slice(0, 5);
@@ -70,20 +81,31 @@ export function NextActionStrip({ leads, onOpen }: { leads: L[]; onOpen: (l: any
         </div>
       </button>
       {l.phone && (
-        <a href={`tel:${l.phone}`} onClick={() => callM.mutate(l.id)} title="Call & log"
-          className="rounded-md p-1.5 text-muted-foreground hover:bg-emerald/15 hover:text-emerald">
+        <a
+          href={`tel:${l.phone}`}
+          onClick={() => callM.mutate(l.id)}
+          title="Call & log"
+          className="rounded-md p-1.5 text-muted-foreground hover:bg-emerald/15 hover:text-emerald"
+        >
           <Phone className="h-3.5 w-3.5" />
         </a>
       )}
       {isCleanEmail(l.email) && (
-        <Link to="/outreach" title="Email from Outreach"
-          className="rounded-md p-1.5 text-muted-foreground hover:bg-emerald/15 hover:text-emerald">
+        <Link
+          to="/outreach"
+          title="Email from Outreach"
+          className="rounded-md p-1.5 text-muted-foreground hover:bg-emerald/15 hover:text-emerald"
+        >
           <Mail className="h-3.5 w-3.5" />
         </Link>
       )}
       {done && (
-        <button type="button" onClick={() => doneM.mutate(l.id)} title="Mark done"
-          className="rounded-md p-1.5 text-muted-foreground hover:bg-emerald/15 hover:text-emerald">
+        <button
+          type="button"
+          onClick={() => doneM.mutate(l.id)}
+          title="Mark done"
+          className="rounded-md p-1.5 text-muted-foreground hover:bg-emerald/15 hover:text-emerald"
+        >
           <Check className="h-3.5 w-3.5" />
         </button>
       )}
@@ -97,9 +119,15 @@ export function NextActionStrip({ leads, onOpen }: { leads: L[]; onOpen: (l: any
           <Icon className="h-4 w-4" />
         </span>
         <h3 className="font-display text-sm font-semibold">{title}</h3>
-        <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">{count}</span>
+        <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+          {count}
+        </span>
       </div>
-      {count === 0 ? <p className="py-4 text-center text-xs text-muted-foreground">{empty}</p> : <ul>{children}</ul>}
+      {count === 0 ? (
+        <p className="py-4 text-center text-xs text-muted-foreground">{empty}</p>
+      ) : (
+        <ul>{children}</ul>
+      )}
     </div>
   );
 
@@ -108,13 +136,33 @@ export function NextActionStrip({ leads, onOpen }: { leads: L[]; onOpen: (l: any
       <h2 className="mb-2 font-display text-lg font-semibold">Next actions</h2>
       <div className="grid gap-4 lg:grid-cols-3">
         <Col title="Follow-ups due" icon={Bell} count={due.length} empty="No follow-ups due today.">
-          {due.map((l) => <Row key={l.id} l={l} done />)}
+          {due.map((l) => (
+            <Row key={l.id} l={l} done />
+          ))}
         </Col>
-        <Col title="Replies waiting" icon={MessageSquareReply} count={replies.length} empty="No replies waiting.">
-          {replies.map((l) => <Row key={l.id} l={l} />)}
+        <Col
+          title="Replies waiting"
+          icon={MessageSquareReply}
+          count={replies.length}
+          empty="No replies waiting."
+        >
+          {replies.map((l) => (
+            <Row key={l.id} l={l} />
+          ))}
         </Col>
-        <Col title={`Nearest uncontacted${loc.city ? ` · ${loc.city}` : ""}`} icon={MapPin} count={nearby.length} empty="No uncontacted stores with a location.">
-          {nearby.map(({ l, d }) => <Row key={l.id} l={l} meta={`${formatDistance(d)} · ${[l.city, l.state].filter(Boolean).join(", ")}`} />)}
+        <Col
+          title={`Nearest uncontacted${loc.city ? ` · ${loc.city}` : ""}`}
+          icon={MapPin}
+          count={nearby.length}
+          empty="No uncontacted stores with a location."
+        >
+          {nearby.map(({ l, d }) => (
+            <Row
+              key={l.id}
+              l={l}
+              meta={`${formatDistance(d)} · ${[l.city, l.state].filter(Boolean).join(", ")}`}
+            />
+          ))}
         </Col>
       </div>
     </div>

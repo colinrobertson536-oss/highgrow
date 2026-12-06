@@ -28,7 +28,8 @@ export function outboundSendStamps(
         ? (metadata as Record<string, unknown>)
         : {};
     const id =
-      (info.provider === "mailgun" || info.provider === "gmail") && typeof info.provider_message_id === "string"
+      (info.provider === "mailgun" || info.provider === "gmail") &&
+      typeof info.provider_message_id === "string"
         ? info.provider_message_id
         : null;
     add(activity.created_at, id);

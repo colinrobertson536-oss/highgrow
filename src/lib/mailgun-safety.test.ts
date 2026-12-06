@@ -117,7 +117,10 @@ describe("Mailgun preflight", () => {
     expect(logActivity).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
-        metadata: expect.objectContaining({ provider: "mailgun", provider_message_id: "test-message" }),
+        metadata: expect.objectContaining({
+          provider: "mailgun",
+          provider_message_id: "test-message",
+        }),
       }),
     );
   });

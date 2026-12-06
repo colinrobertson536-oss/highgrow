@@ -20,7 +20,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 export function Topbar({ onOpenSearch }: { onOpenSearch: () => void }) {
-
   const { user } = useAuth();
   const { theme, toggle } = useTheme();
   const navigate = useNavigate();

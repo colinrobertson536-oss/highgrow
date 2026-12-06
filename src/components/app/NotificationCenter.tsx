@@ -1,15 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  Bell,
-  CalendarClock,
-  Clock,
-  Sparkles,
-  UserPlus,
-  CheckCircle2,
-  Flame,
-} from "lucide-react";
+import { Bell, CalendarClock, Clock, Sparkles, UserPlus, CheckCircle2, Flame } from "lucide-react";
 import { getNotifications, type CrmNotification } from "@/lib/crm.functions";
 import { relativeDate } from "@/lib/format";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";

@@ -32,12 +32,7 @@ describe("retailer focus", () => {
       }),
     ];
     const rows = retailerFocus(leads, "one", now);
-    expect(rows.map((r) => r.lead.id)).toEqual([
-      "sample",
-      "interest",
-      "due",
-      "cold",
-    ]);
+    expect(rows.map((r) => r.lead.id)).toEqual(["sample", "interest", "due", "cold"]);
     expect(rows[0].action).toBe("Review the sample decision");
     expect(rows[0].fit.interest).toBe("recorded");
     expect(rows[3].fit.interest).toBe("unverified");

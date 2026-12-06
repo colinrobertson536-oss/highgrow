@@ -4,9 +4,17 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Highgrow" },
-      { name: "description", content: "Manage cannabis retail leads, outreach, replies, routes, and creator relationships." },
+      {
+        name: "description",
+        content:
+          "Manage cannabis retail leads, outreach, replies, routes, and creator relationships.",
+      },
       { property: "og:title", content: "Highgrow" },
-      { property: "og:description", content: "Manage cannabis retail leads, outreach, replies, routes, and creator relationships." },
+      {
+        property: "og:description",
+        content:
+          "Manage cannabis retail leads, outreach, replies, routes, and creator relationships.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

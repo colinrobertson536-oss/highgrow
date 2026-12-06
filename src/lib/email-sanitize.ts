@@ -3,7 +3,8 @@
 // trailing backslashes, markdown fragments glued onto the address, IP-literal
 // domains from misconfigured hosts, and non-ASCII encoding damage.
 
-const STRICT = /^[a-z0-9](?:[a-z0-9._%+-]{0,62}[a-z0-9])?@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,24}$/;
+const STRICT =
+  /^[a-z0-9](?:[a-z0-9._%+-]{0,62}[a-z0-9])?@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,24}$/;
 
 // Hosts that are never a real mailbox target.
 const BAD_HOST = /^(localhost|.*\.local|.*\.test|.*\.invalid|.*\.example)$/;

@@ -1,12 +1,6 @@
 // Client-safe task constants.
 export type TaskType =
-  | "call"
-  | "email"
-  | "meeting"
-  | "visit_store"
-  | "send_sample"
-  | "check_in"
-  | "other";
+  "call" | "email" | "meeting" | "visit_store" | "send_sample" | "check_in" | "other";
 
 export const TASK_TYPES: { value: TaskType; label: string }[] = [
   { value: "call", label: "Call" },

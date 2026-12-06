@@ -23,9 +23,12 @@ import { useEnsureLocation, requestUserLocation, FALLBACK_COORDS } from "@/lib/g
 import { CANNABIS_EVENTS, EVENT_CITY_COORDS } from "@/lib/cannabis-events";
 
 function miles(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
-  const R = 3958.8, r = Math.PI / 180;
-  const dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2;
+  const R = 3958.8,
+    r = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * r,
+    dLng = (b.lng - a.lng) * r;
+  const h =
+    Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 import { getTasks, updateTask, deleteTask, generateAgenda } from "@/lib/tasks.functions";
@@ -85,7 +88,9 @@ function TasksPage() {
   const [open, setOpen] = useState(false);
   const loc = useEnsureLocation();
   const here = loc.coords ?? FALLBACK_COORDS;
-  const usingFallback = !loc.coords || (loc.coords.lat === FALLBACK_COORDS.lat && loc.coords.lng === FALLBACK_COORDS.lng);
+  const usingFallback =
+    !loc.coords ||
+    (loc.coords.lat === FALLBACK_COORDS.lat && loc.coords.lng === FALLBACK_COORDS.lng);
 
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ["tasks"] });
@@ -136,13 +141,15 @@ function TasksPage() {
     tomorrow.setDate(tomorrow.getDate() + 1);
     const dist = (t: TaskRow) => {
       const l = t.leads as { latitude?: number | null; longitude?: number | null } | null;
-      if (t.task_type !== "visit_store" || l?.latitude == null || l?.longitude == null) return Infinity;
+      if (t.task_type !== "visit_store" || l?.latitude == null || l?.longitude == null)
+        return Infinity;
       return miles(here, { lat: l.latitude, lng: l.longitude });
     };
     // Store visits go nearest-first; everything else keeps its due-date order.
     const sortLocal = (arr: TaskRow[]) =>
       [...arr].sort((a, b) => {
-        const da = dist(a), db = dist(b);
+        const da = dist(a),
+          db = dist(b);
         if (da === Infinity && db === Infinity) return 0;
         return da - db;
       });
@@ -176,7 +183,10 @@ function TasksPage() {
     <div className="mx-auto max-w-[1000px] space-y-6 p-4 sm:p-6 lg:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Link to="/dashboard" className="mb-2 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-emerald">
+          <Link
+            to="/dashboard"
+            className="mb-2 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-emerald"
+          >
             <ArrowLeft className="h-4 w-4" /> Dashboard
           </Link>
           <h1 className="font-display text-2xl font-bold sm:text-3xl">Tasks</h1>
@@ -230,16 +240,28 @@ function TasksPage() {
               className="flex items-center gap-1 text-xs text-muted-foreground hover:text-emerald"
             >
               <LocateFixed className="h-3.5 w-3.5" />
-              {usingFallback ? "From Highlands Ranch (fallback) — tap to locate me" : loc.city ?? "From your location"}
+              {usingFallback
+                ? "From Highlands Ranch (fallback) — tap to locate me"
+                : (loc.city ?? "From your location")}
             </button>
           </div>
           <div className="space-y-2">
             {nearbyEvents.map(({ e, d }) => (
-              <a key={e.id} href={e.url} target="_blank" rel="noreferrer" className="flex items-center justify-between gap-3 rounded-xl border border-border p-3 text-sm hover:border-emerald/40">
+              <a
+                key={e.id}
+                href={e.url}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center justify-between gap-3 rounded-xl border border-border p-3 text-sm hover:border-emerald/40"
+              >
                 <div className="min-w-0">
                   <p className="truncate font-medium">{e.name}</p>
                   <p className="text-xs text-muted-foreground">
-                    {new Date(e.start).toLocaleDateString("en-US", { month: "short", day: "numeric" })} · {e.city}, {e.state}
+                    {new Date(e.start).toLocaleDateString("en-US", {
+                      month: "short",
+                      day: "numeric",
+                    })}{" "}
+                    · {e.city}, {e.state}
                   </p>
                 </div>
                 <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">

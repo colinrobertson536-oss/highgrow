@@ -224,34 +224,64 @@ export const syncOutreachTasks = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
     const { data: memberships, error: memberError } = await supabase
-      .from("organization_members").select("org_id").eq("user_id", userId).limit(1);
+      .from("organization_members")
+      .select("org_id")
+      .eq("user_id", userId)
+      .limit(1);
     if (memberError) throw new Error(memberError.message);
     const orgId = memberships?.[0]?.org_id;
     if (!orgId) return { created: 0 };
 
     const today = new Date().toISOString().slice(0, 10);
-    const [{ data: candidates, error: leadsError }, { data: existing, error: tasksError }] = await Promise.all([
-      supabase.from("leads").select("id, business_name, email, status, priority")
-        .eq("org_id", orgId).is("deleted_at", null)
-        .in("status", ["new_lead", "researching", "ready_to_contact"])
-        .order("created_at", { ascending: false }).limit(500),
-      supabase.from("tasks").select("lead_id, notes, status")
-        .eq("org_id", orgId).eq("created_by", userId).limit(2000),
-    ]);
+    const [{ data: candidates, error: leadsError }, { data: existing, error: tasksError }] =
+      await Promise.all([
+        supabase
+          .from("leads")
+          .select("id, business_name, email, status, priority")
+          .eq("org_id", orgId)
+          .is("deleted_at", null)
+          .in("status", ["new_lead", "researching", "ready_to_contact"])
+          .order("created_at", { ascending: false })
+          .limit(500),
+        supabase
+          .from("tasks")
+          .select("lead_id, notes, status")
+          .eq("org_id", orgId)
+          .eq("created_by", userId)
+          .limit(2000),
+      ]);
     if (leadsError) throw new Error(leadsError.message);
     if (tasksError) throw new Error(tasksError.message);
-    const activeOutreach = (existing ?? []).filter((t) => t.status === "open" && t.notes?.startsWith("auto:outreach:")).length;
+    const activeOutreach = (existing ?? []).filter(
+      (t) => t.status === "open" && t.notes?.startsWith("auto:outreach:"),
+    ).length;
     if (activeOutreach >= 5) return { created: 0 };
     const busy = new Set((existing ?? []).filter((t) => t.status === "open").map((t) => t.lead_id));
-    const handledToday = new Set((existing ?? []).filter((t) => t.notes === `auto:outreach:${today}`).map((t) => t.lead_id));
+    const handledToday = new Set(
+      (existing ?? []).filter((t) => t.notes === `auto:outreach:${today}`).map((t) => t.lead_id),
+    );
     const batch = (candidates ?? [])
-      .filter((l) => sanitizeEmail(l.email) && !isBlocked({ business_name: l.business_name, email: l.email }) && !busy.has(l.id) && !handledToday.has(l.id))
+      .filter(
+        (l) =>
+          sanitizeEmail(l.email) &&
+          !isBlocked({ business_name: l.business_name, email: l.email }) &&
+          !busy.has(l.id) &&
+          !handledToday.has(l.id),
+      )
       .sort((a, b) => (a.priority === "high" ? -1 : 0) - (b.priority === "high" ? -1 : 0))
       .slice(0, 5 - activeOutreach)
-      .map((l) => ({ org_id: orgId, lead_id: l.id, title: `Email ${l.business_name}`,
-        task_type: "email" as const, priority: l.priority, status: "open" as const,
-        due_date: new Date().toISOString(), notes: `auto:outreach:${today}`,
-        created_by: userId, is_demo: false }));
+      .map((l) => ({
+        org_id: orgId,
+        lead_id: l.id,
+        title: `Email ${l.business_name}`,
+        task_type: "email" as const,
+        priority: l.priority,
+        status: "open" as const,
+        due_date: new Date().toISOString(),
+        notes: `auto:outreach:${today}`,
+        created_by: userId,
+        is_demo: false,
+      }));
     if (!batch.length) return { created: 0 };
     const { error } = await supabase.from("tasks").insert(batch);
     if (error) throw new Error(error.message);
@@ -262,31 +292,54 @@ export const syncOutreachTasks = createServerFn({ method: "POST" })
 // viewing a suggested itinerary. IDs are checked against the caller's org.
 export const scheduleDayRoute = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ lead_ids: z.array(z.string().uuid()).min(1).max(10) }).parse(input))
+  .inputValidator((input: unknown) =>
+    z.object({ lead_ids: z.array(z.string().uuid()).min(1).max(10) }).parse(input),
+  )
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
     const { data: memberships, error: memberError } = await supabase
-      .from("organization_members").select("org_id").eq("user_id", userId).limit(1);
+      .from("organization_members")
+      .select("org_id")
+      .eq("user_id", userId)
+      .limit(1);
     if (memberError) throw new Error(memberError.message);
     const orgId = memberships?.[0]?.org_id;
     if (!orgId) throw new Error("No organization selected");
     const today = new Date().toISOString().slice(0, 10);
-    const [{ data: stops, error: stopsError }, { data: existing, error: tasksError }] = await Promise.all([
-      supabase.from("leads").select("id, business_name").eq("org_id", orgId)
-        .is("deleted_at", null).in("id", data.lead_ids),
-      supabase.from("tasks").select("lead_id, notes").eq("org_id", orgId)
-        .eq("created_by", userId).eq("notes", `auto:route:${today}`).limit(100),
-    ]);
+    const [{ data: stops, error: stopsError }, { data: existing, error: tasksError }] =
+      await Promise.all([
+        supabase
+          .from("leads")
+          .select("id, business_name")
+          .eq("org_id", orgId)
+          .is("deleted_at", null)
+          .in("id", data.lead_ids),
+        supabase
+          .from("tasks")
+          .select("lead_id, notes")
+          .eq("org_id", orgId)
+          .eq("created_by", userId)
+          .eq("notes", `auto:route:${today}`)
+          .limit(100),
+      ]);
     if (stopsError) throw new Error(stopsError.message);
     if (tasksError) throw new Error(tasksError.message);
     const byId = new Map((stops ?? []).map((s) => [s.id, s]));
     const scheduled = new Set((existing ?? []).map((t) => t.lead_id));
-    const batch = data.lead_ids.filter((id) => byId.has(id) && !scheduled.has(id)).map((id) => ({
-      org_id: orgId, lead_id: id, title: `Visit ${byId.get(id)?.business_name ?? "store"}`,
-      task_type: "visit_store" as const, priority: "high" as const, status: "open" as const,
-      due_date: new Date().toISOString(), notes: `auto:route:${today}`,
-      created_by: userId, is_demo: false,
-    }));
+    const batch = data.lead_ids
+      .filter((id) => byId.has(id) && !scheduled.has(id))
+      .map((id) => ({
+        org_id: orgId,
+        lead_id: id,
+        title: `Visit ${byId.get(id)?.business_name ?? "store"}`,
+        task_type: "visit_store" as const,
+        priority: "high" as const,
+        status: "open" as const,
+        due_date: new Date().toISOString(),
+        notes: `auto:route:${today}`,
+        created_by: userId,
+        is_demo: false,
+      }));
     if (!batch.length) return { created: 0 };
     const { error } = await supabase.from("tasks").insert(batch);
     if (error) throw new Error(error.message);

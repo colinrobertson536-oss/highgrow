@@ -17,7 +17,8 @@ const num = (v: unknown): number | null =>
  */
 export function extractUsage(json: unknown): AiUsage {
   const u = (json as { usage?: Record<string, unknown> } | null)?.usage;
-  if (!u || typeof u !== "object") return { input_tokens: null, output_tokens: null, total_tokens: null };
+  if (!u || typeof u !== "object")
+    return { input_tokens: null, output_tokens: null, total_tokens: null };
   return {
     input_tokens: num(u.input_tokens) ?? num(u.prompt_tokens),
     output_tokens: num(u.output_tokens) ?? num(u.completion_tokens),

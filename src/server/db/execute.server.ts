@@ -7,7 +7,13 @@
  * Every identifier is checked against the live schema and quoted; every value is
  * a bound parameter.
  */
-import type { FilterNode, FilterOp, LocalError, QueryResult, QuerySpec } from "@/integrations/local-db/client";
+import type {
+  FilterNode,
+  FilterOp,
+  LocalError,
+  QueryResult,
+  QuerySpec,
+} from "@/integrations/local-db/client";
 import { getDb, type ColumnInfo, type Schema } from "./pglite.server";
 
 class QueryError extends Error {
@@ -80,7 +86,11 @@ class Sql {
   }
 
   /** Resolve `col`, `col->key` or `col->>key` to SQL plus the info used to cast values. */
-  column(table: string, alias: string, ref: string): { sql: string; info: ColumnInfo; name: string } {
+  column(
+    table: string,
+    alias: string,
+    ref: string,
+  ): { sql: string; info: ColumnInfo; name: string } {
     const m = ref.trim().match(/^([A-Za-z_][A-Za-z0-9_]*)((?:->>?[A-Za-z0-9_\- ]+)*)$/);
     if (!m) throw new QueryError(`Unsupported column reference: ${ref}`, "PGRST100");
     const [, base, path] = m;
@@ -217,7 +227,13 @@ function opSql(
 }
 
 /** PostgREST logic tree: "a.eq.1,b.is.null,and(c.gt.1,d.lt.2)" joined with `joiner`. */
-function logicSql(sql: Sql, table: string, alias: string, expr: string, joiner: "OR" | "AND"): string {
+function logicSql(
+  sql: Sql,
+  table: string,
+  alias: string,
+  expr: string,
+  joiner: "OR" | "AND",
+): string {
   const parts = splitTopLevel(expr).map((item) => {
     const group = item.match(/^(not\.)?(and|or)\((.*)\)$/s);
     if (group) {
@@ -249,7 +265,16 @@ function whereSql(sql: Sql, table: string, alias: string, filters: FilterNode[])
   const clauses = filters.map((f) =>
     f.kind === "or"
       ? `(${logicSql(sql, table, alias, f.expr, "OR")})`
-      : opSql(sql, table, alias, f.column, f.op, f.value, !!f.negate, typeof f.value === "string" && (f.op === "in" || f.op === "is")),
+      : opSql(
+          sql,
+          table,
+          alias,
+          f.column,
+          f.op,
+          f.value,
+          !!f.negate,
+          typeof f.value === "string" && (f.op === "in" || f.op === "is"),
+        ),
   );
   return clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
 }
@@ -284,7 +309,8 @@ function projection(sql: Sql, table: string, alias: string, columns: string | un
     if (castMatch) {
       item = castMatch[1];
       cast = castMatch[2].trim();
-      if (!IDENT.test(cast.replace(/ /g, "_"))) throw new QueryError(`Bad cast: ${cast}`, "PGRST100");
+      if (!IDENT.test(cast.replace(/ /g, "_")))
+        throw new QueryError(`Bad cast: ${cast}`, "PGRST100");
     }
     const col = sql.column(table, alias, item);
     const expr = cast ? `(${col.sql})::${cast}` : col.sql;
@@ -365,7 +391,8 @@ function insertSql(sql: Sql, spec: QuerySpec): string | null {
   if (!rows.length) return null;
   const keys: string[] = [];
   for (const row of rows) {
-    for (const [k, v] of Object.entries(row)) if (v !== undefined && !keys.includes(k)) keys.push(k);
+    for (const [k, v] of Object.entries(row))
+      if (v !== undefined && !keys.includes(k)) keys.push(k);
   }
   checkColumns(sql, spec.table, keys);
   const cols = sql.tableColumns(spec.table);
@@ -385,7 +412,9 @@ function insertSql(sql: Sql, spec: QuerySpec): string | null {
     checkColumns(sql, spec.table, target);
     const updatable = keys.filter((k) => !target.includes(k));
     if (spec.ignoreDuplicates || !updatable.length) {
-      conflict = target.length ? ` ON CONFLICT (${target.map(q).join(", ")}) DO NOTHING` : " ON CONFLICT DO NOTHING";
+      conflict = target.length
+        ? ` ON CONFLICT (${target.map(q).join(", ")}) DO NOTHING`
+        : " ON CONFLICT DO NOTHING";
     } else {
       conflict = ` ON CONFLICT (${target.map(q).join(", ")}) DO UPDATE SET ${updatable
         .map((k) => `${q(k)} = EXCLUDED.${q(k)}`)
@@ -401,7 +430,11 @@ function updateSql(sql: Sql, spec: QuerySpec): string {
   const values = (spec.values ?? {}) as Record<string, unknown>;
   const entries = Object.entries(values).filter(([, v]) => v !== undefined);
   if (!entries.length) throw new QueryError("Nothing to update", "PGRST100");
-  checkColumns(sql, spec.table, entries.map(([k]) => k));
+  checkColumns(
+    sql,
+    spec.table,
+    entries.map(([k]) => k),
+  );
   const cols = sql.tableColumns(spec.table);
   const sets = entries.map(([k, v]) => `${q(k)} = ${sql.param(v, cols.get(k))}`).join(", ");
   return `UPDATE public.${q(spec.table)} AS _t SET ${sets} ${whereSql(sql, spec.table, "_t", spec.filters)} RETURNING _t.*`;
@@ -416,7 +449,10 @@ function deleteSql(sql: Sql, spec: QuerySpec): string {
 
 function toLocalError(e: unknown): { error: LocalError; status: number } {
   if (e instanceof QueryError) {
-    return { error: { message: e.message, code: e.code, details: e.details, hint: null }, status: e.status };
+    return {
+      error: { message: e.message, code: e.code, details: e.details, hint: null },
+      status: e.status,
+    };
   }
   const err = e as { message?: string; code?: string; detail?: string; hint?: string };
   const code = err.code ?? "LOCAL";
@@ -432,7 +468,12 @@ function toLocalError(e: unknown): { error: LocalError; status: number } {
   };
 }
 
-function finish(spec: QuerySpec, rows: unknown[] | null, count: number | null, okStatus: number): QueryResult {
+function finish(
+  spec: QuerySpec,
+  rows: unknown[] | null,
+  count: number | null,
+  okStatus: number,
+): QueryResult {
   let data: unknown = rows;
   if (spec.head) data = null;
   else if (spec.single && rows) {
@@ -452,7 +493,13 @@ function finish(spec: QuerySpec, rows: unknown[] | null, count: number | null, o
     }
     data = rows[0] ?? null;
   }
-  return { data, error: null, count, status: okStatus, statusText: okStatus === 201 ? "Created" : "OK" };
+  return {
+    data,
+    error: null,
+    count,
+    status: okStatus,
+    statusText: okStatus === 201 ? "Created" : "OK",
+  };
 }
 
 export async function executeQuery(spec: QuerySpec): Promise<QueryResult> {
@@ -466,12 +513,20 @@ export async function executeQuery(spec: QuerySpec): Promise<QueryResult> {
     const sql = new Sql(schema);
 
     if (spec.action === "rpc") {
-      const fn = await db.query("SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = $1", [spec.table]);
+      const fn = await db.query(
+        "SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = $1",
+        [spec.table],
+      );
       if (!fn.rows.length) {
-        throw new QueryError(`Could not find the function public.${spec.table} in the schema cache`, "PGRST202", 404);
+        throw new QueryError(
+          `Could not find the function public.${spec.table} in the schema cache`,
+          "PGRST202",
+          404,
+        );
       }
       const args = Object.entries(spec.args ?? {});
-      for (const [k] of args) if (!IDENT.test(k)) throw new QueryError(`Bad argument name: ${k}`, "PGRST100");
+      for (const [k] of args)
+        if (!IDENT.test(k)) throw new QueryError(`Bad argument name: ${k}`, "PGRST100");
       const argSql = args
         .map(([k, v]) => {
           const s = serialize(v, undefined);
@@ -480,8 +535,17 @@ export async function executeQuery(spec: QuerySpec): Promise<QueryResult> {
           return `${q(k)} => $${sql.params.length}`;
         })
         .join(", ");
-      const res = await db.query<{ data: unknown }>(`SELECT to_jsonb(public.${q(spec.table)}(${argSql})) AS data`, sql.params);
-      return { data: res.rows[0]?.data ?? null, error: null, count: null, status: 200, statusText: "OK" };
+      const res = await db.query<{ data: unknown }>(
+        `SELECT to_jsonb(public.${q(spec.table)}(${argSql})) AS data`,
+        sql.params,
+      );
+      return {
+        data: res.rows[0]?.data ?? null,
+        error: null,
+        count: null,
+        status: 200,
+        statusText: "OK",
+      };
     }
 
     if (spec.action === "select") {
@@ -489,7 +553,10 @@ export async function executeQuery(spec: QuerySpec): Promise<QueryResult> {
       const where = whereSql(sql, spec.table, "_t", spec.filters);
       let count: number | null = null;
       if (spec.count) {
-        const c = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM public.${q(spec.table)} _t ${where}`, sql.params);
+        const c = await db.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM public.${q(spec.table)} _t ${where}`,
+          sql.params,
+        );
         count = c.rows[0]?.n ?? 0;
       }
       if (spec.head) return finish(spec, null, count, 200);
@@ -505,7 +572,8 @@ export async function executeQuery(spec: QuerySpec): Promise<QueryResult> {
     else if (spec.action === "delete") mutation = deleteSql(sql, spec);
     else throw new QueryError(`Unsupported action: ${String(spec.action)}`, "PGRST100");
 
-    const okStatus = spec.action === "insert" || spec.action === "upsert" ? 201 : spec.returning ? 200 : 204;
+    const okStatus =
+      spec.action === "insert" || spec.action === "upsert" ? 201 : spec.returning ? 200 : 204;
     if (!mutation) return finish(spec, spec.returning ? [] : null, spec.count ? 0 : null, okStatus);
 
     const proj = spec.returning ? projection(sql, spec.table, "_t", spec.columns) : "_t.*";

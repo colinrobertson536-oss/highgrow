@@ -12,7 +12,16 @@ export const Route = createFileRoute("/api/local-db")({
         try {
           spec = await request.json();
         } catch {
-          return Response.json({ data: null, error: { message: "Invalid JSON", code: "PGRST100", details: null, hint: null }, count: null, status: 400, statusText: "Bad Request" }, { status: 400 });
+          return Response.json(
+            {
+              data: null,
+              error: { message: "Invalid JSON", code: "PGRST100", details: null, hint: null },
+              count: null,
+              status: 400,
+              statusText: "Bad Request",
+            },
+            { status: 400 },
+          );
         }
         const result = await executeQuery(spec as Parameters<typeof executeQuery>[0]);
         return Response.json(result);

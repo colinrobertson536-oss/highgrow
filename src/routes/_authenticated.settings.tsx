@@ -338,9 +338,9 @@ function EmailSendingCard({ orgId }: { orgId: string }) {
   return (
     <Card title="Email sending" icon={Send}>
       <p className="text-sm text-muted-foreground">
-        Optional. Without a key, outreach sends through your Gmail (5 min apart, 25 a day). Mailgun or Resend keeps your Google account
-        never at risk. Keys are encrypted on the server — never stored in your browser. Gmail stays
-        the default until a provider key is saved.
+        Optional. Without a key, outreach sends through your Gmail (5 min apart, 25 a day). Mailgun
+        or Resend keeps your Google account never at risk. Keys are encrypted on the server — never
+        stored in your browser. Gmail stays the default until a provider key is saved.
       </p>
 
       {isLoading ? (

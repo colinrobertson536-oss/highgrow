@@ -41,11 +41,7 @@ describe("shared inbox protection", () => {
   });
 
   it("does not group or select leads with missing addresses", () => {
-    const leads = [
-      { id: "a", email: null },
-      { id: "b", email: " " },
-      { id: "c" },
-    ];
+    const leads = [{ id: "a", email: null }, { id: "b", email: " " }, { id: "c" }];
     expect(groupByInbox(leads).size).toBe(0);
     expect(uniqueInboxLeads(leads)).toEqual([]);
     expect(inboxKey(undefined)).toBe("");

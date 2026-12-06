@@ -30,9 +30,7 @@ export function retailerFocus<T extends FocusLead>(
       (lead.tags ?? []).some((tag) => NO_CONTACT.has(tag.trim().toLowerCase()))
     )
       return [];
-    const followUp = lead.next_follow_up
-      ? Date.parse(lead.next_follow_up)
-      : NaN;
+    const followUp = lead.next_follow_up ? Date.parse(lead.next_follow_up) : NaN;
     // Respect a saved future follow-up; don't suggest contacting early.
     if (Number.isFinite(followUp) && followUp > now) return [];
     const due = Number.isFinite(followUp) && followUp <= now;
@@ -42,12 +40,9 @@ export function retailerFocus<T extends FocusLead>(
     const fresh =
       !lead.last_contact_at &&
       !contactedIds.has(lead.id) &&
-      ["new_lead", "researching", "ready_to_contact"].includes(
-        lead.status ?? "",
-      );
+      ["new_lead", "researching", "ready_to_contact"].includes(lead.status ?? "");
     if (!due && !interest && !replied && !fresh) return [];
-    const priority =
-      due && interest ? 0 : interest ? 1 : due ? 2 : replied ? 3 : 4;
+    const priority = due && interest ? 0 : interest ? 1 : due ? 2 : replied ? 3 : 4;
     const action =
       lead.status === "sample_sent"
         ? "Review the sample decision"

@@ -25,7 +25,9 @@ export function DealsToClose({ leads, onOpen }: { leads: L[]; onOpen: (l: any) =
         .filter((l) => l.status === "negotiating" || l.status === "meeting_scheduled")
         .map((l) => ({
           l,
-          days: l.updated_at ? Math.max(0, Math.floor((Date.now() - +new Date(l.updated_at)) / DAY)) : 0,
+          days: l.updated_at
+            ? Math.max(0, Math.floor((Date.now() - +new Date(l.updated_at)) / DAY))
+            : 0,
         }))
         .sort((a, b) => b.days - a.days)
         .slice(0, 6),
@@ -47,7 +49,10 @@ export function DealsToClose({ leads, onOpen }: { leads: L[]; onOpen: (l: any) =
       </div>
       <ul className="space-y-1">
         {deals.map(({ l, days }) => (
-          <li key={l.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-accent/50">
+          <li
+            key={l.id}
+            className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-accent/50"
+          >
             <button type="button" onClick={() => onOpen(l)} className="min-w-0 flex-1 text-left">
               <div className="truncate text-sm font-medium">{l.business_name}</div>
               <div className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">

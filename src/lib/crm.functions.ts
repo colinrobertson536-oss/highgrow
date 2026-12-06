@@ -831,7 +831,9 @@ export const getNotifications = createServerFn({ method: "GET" })
     const [{ data: leadRows }, { data: taskRows }] = await Promise.all([
       supabase
         .from("leads")
-        .select("id, business_name, status, next_follow_up, last_contact_at, created_at, updated_at, source")
+        .select(
+          "id, business_name, status, next_follow_up, last_contact_at, created_at, updated_at, source",
+        )
         .is("deleted_at", null),
       supabase.from("tasks").select("id, title, status, due_date, lead_id").eq("status", "open"),
     ]);
@@ -847,7 +849,10 @@ export const getNotifications = createServerFn({ method: "GET" })
       negotiating: "Negotiating — keep the momentum",
     };
     leads
-      .filter((l) => HOT[l.status] && l.updated_at && Date.now() - +new Date(l.updated_at) < 48 * 3600 * 1000)
+      .filter(
+        (l) =>
+          HOT[l.status] && l.updated_at && Date.now() - +new Date(l.updated_at) < 48 * 3600 * 1000,
+      )
       .sort((a, b) => +new Date(b.updated_at!) - +new Date(a.updated_at!))
       .slice(0, 5)
       .forEach((l) => {
@@ -1093,7 +1098,10 @@ export const restoreLead = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({ id: z.string().uuid() }).parse(data))
   .handler(async ({ context, data }) => {
-    const { error } = await context.supabase.from("leads").update({ deleted_at: null }).eq("id", data.id);
+    const { error } = await context.supabase
+      .from("leads")
+      .update({ deleted_at: null })
+      .eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
   });

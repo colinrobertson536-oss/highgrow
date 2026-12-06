@@ -36,7 +36,12 @@ import { useSendFrom } from "@/lib/send-from-store";
 import { generateDrafts } from "@/lib/email-drafts";
 import { TagInput } from "@/components/app/TagInput";
 import { ACTIVITY_LABEL } from "@/lib/activity";
-import { BUSINESS_TYPE_LABEL, PIPELINE_STAGES, type BusinessType, type LeadStatus } from "@/lib/crm-constants";
+import {
+  BUSINESS_TYPE_LABEL,
+  PIPELINE_STAGES,
+  type BusinessType,
+  type LeadStatus,
+} from "@/lib/crm-constants";
 import { formatCurrency, relativeDate } from "@/lib/format";
 import { isCleanEmail } from "@/lib/email-sanitize";
 import { LeadForm } from "@/components/app/LeadForm";
@@ -1049,7 +1054,8 @@ function EmailTab({ lead }: { lead: LeadForMerge }) {
 
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs text-muted-foreground">
-            Auto-written for this lead. Tweak it, then send from {sendFrom ?? "your connected Gmail"}.
+            Auto-written for this lead. Tweak it, then send from{" "}
+            {sendFrom ?? "your connected Gmail"}.
           </p>
           <div className="flex gap-2">
             <Button

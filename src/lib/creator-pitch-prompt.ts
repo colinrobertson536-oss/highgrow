@@ -22,6 +22,8 @@ export function buildCreatorPitchPrompt(data: {
     data.handle ? `Handle: ${data.handle}` : null,
     data.followers ? `Audience size: ${data.followers}` : null,
     data.description ? `About them: ${data.description}` : null,
-  ].filter(Boolean).join("\n");
-  return `Write a short creator outreach email.\n\n${about}\n\nSender note (facts and constraints, not assumed fan history):\n${data.memory?.trim() || "No personal history or offer supplied."}\n\n${CREATOR_PITCH_BOUNDARIES}\nSound like one real person, not marketing. No buzzwords, no \"I hope this email finds you well\", no em dashes. At most 140 words; do not pad with unsupported facts. Tone: ${data.tone}.\nReturn JSON only: {"subject": string, "body": string}`;
+  ]
+    .filter(Boolean)
+    .join("\n");
+  return `Write a short creator outreach email.\n\n${about}\n\nSender note (facts and constraints, not assumed fan history):\n${data.memory?.trim() || "No personal history or offer supplied."}\n\n${CREATOR_PITCH_BOUNDARIES}\nSound like one real person, not marketing. No buzzwords, no "I hope this email finds you well", no em dashes. At most 140 words; do not pad with unsupported facts. Tone: ${data.tone}.\nReturn JSON only: {"subject": string, "body": string}`;
 }

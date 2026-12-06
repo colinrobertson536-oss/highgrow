@@ -1,4 +1,3 @@
-
 export function PageNumbers({
   current,
   total,

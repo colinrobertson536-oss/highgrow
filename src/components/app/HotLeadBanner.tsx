@@ -58,21 +58,38 @@ export function HotLeadBanner({ leads, onOpen }: { leads: L[]; onOpen: (l: any) 
             <button type="button" onClick={() => onOpen(l)} className="min-w-0 flex-1 text-left">
               <div className="truncate text-sm font-medium hover:text-gold">{l.business_name}</div>
               <div className="truncate text-xs text-muted-foreground">
-                {l.status === "replied" ? "Replied" : l.status === "meeting_scheduled" ? "Meeting set" : "Negotiating"}
+                {l.status === "replied"
+                  ? "Replied"
+                  : l.status === "meeting_scheduled"
+                    ? "Meeting set"
+                    : "Negotiating"}
                 {l.city ? ` · ${l.city}` : ""}
               </div>
             </button>
             {l.phone && (
-              <a href={`tel:${l.phone}`} title="Call" className="rounded-full border border-border p-1.5 hover:border-gold hover:text-gold">
+              <a
+                href={`tel:${l.phone}`}
+                title="Call"
+                className="rounded-full border border-border p-1.5 hover:border-gold hover:text-gold"
+              >
                 <Phone className="h-3.5 w-3.5" />
               </a>
             )}
             {l.email && (
-              <a href={`mailto:${l.email}`} title="Email" className="rounded-full border border-border p-1.5 hover:border-gold hover:text-gold">
+              <a
+                href={`mailto:${l.email}`}
+                title="Email"
+                className="rounded-full border border-border p-1.5 hover:border-gold hover:text-gold"
+              >
                 <Mail className="h-3.5 w-3.5" />
               </a>
             )}
-            <button type="button" onClick={() => dismiss(l)} title="Got it" className="rounded-full p-1.5 text-muted-foreground hover:text-foreground">
+            <button
+              type="button"
+              onClick={() => dismiss(l)}
+              title="Got it"
+              className="rounded-full p-1.5 text-muted-foreground hover:text-foreground"
+            >
               <X className="h-3.5 w-3.5" />
             </button>
           </li>

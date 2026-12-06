@@ -16,19 +16,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { LOCAL_SESSION, LOCAL_USER } from "./local-user";
 
 export type FilterOp =
-  | "eq"
-  | "neq"
-  | "gt"
-  | "gte"
-  | "lt"
-  | "lte"
-  | "like"
-  | "ilike"
-  | "is"
-  | "in"
-  | "cs"
-  | "cd"
-  | "ov";
+  "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "like" | "ilike" | "is" | "in" | "cs" | "cd" | "ov";
 
 export type FilterNode =
   | { kind: "op"; column: string; op: FilterOp; value: unknown; negate?: boolean }
@@ -53,7 +41,12 @@ export type QuerySpec = {
   single?: "single" | "maybe";
 };
 
-export type LocalError = { message: string; code: string; details: string | null; hint: string | null };
+export type LocalError = {
+  message: string;
+  code: string;
+  details: string | null;
+  hint: string | null;
+};
 
 export type QueryResult = {
   data: unknown;
@@ -221,7 +214,12 @@ class LocalQueryBuilder implements PromiseLike<QueryResult> {
   // ---- modifiers -----------------------------------------------------------
   order(
     column: string,
-    opts?: { ascending?: boolean; nullsFirst?: boolean; foreignTable?: string; referencedTable?: string },
+    opts?: {
+      ascending?: boolean;
+      nullsFirst?: boolean;
+      foreignTable?: string;
+      referencedTable?: string;
+    },
   ) {
     if (opts?.foreignTable || opts?.referencedTable) return this; // not used for local sorting
     this.spec.order.push({
@@ -355,7 +353,15 @@ export function createLocalClient(
       execute({ table: fn, action: "rpc", args: args ?? {}, filters: [], order: [] }),
     auth: createAuth(),
     storage: createStorage(storage),
-    channel: () => ({ on() { return this; }, subscribe() { return this; }, unsubscribe() {} }),
+    channel: () => ({
+      on() {
+        return this;
+      },
+      subscribe() {
+        return this;
+      },
+      unsubscribe() {},
+    }),
     removeChannel: async () => "ok",
   };
   return client as unknown as SupabaseClient<Database>;

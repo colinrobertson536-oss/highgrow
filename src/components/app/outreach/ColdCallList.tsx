@@ -399,4 +399,3 @@ function ScriptLine({ label, text }: { label: string; text: string }) {
     </p>
   );
 }
-

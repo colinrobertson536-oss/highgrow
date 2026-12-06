@@ -5,11 +5,12 @@ import { initials } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
-
-
 export type Collaborator = Awaited<ReturnType<typeof getCollaborators>>[number];
 
-export function platformSearchUrl(platform: string | null | undefined, name: string): string | null {
+export function platformSearchUrl(
+  platform: string | null | undefined,
+  name: string,
+): string | null {
   const q = encodeURIComponent(name);
   switch ((platform ?? "").toLowerCase()) {
     case "tiktok":
@@ -91,7 +92,10 @@ export function CreatorCard({
             </IconLink>
           )}
           {socials?.instagram && (
-            <IconLink href={platformSearchUrl("Instagram", name) ?? socials.instagram} label="Instagram">
+            <IconLink
+              href={platformSearchUrl("Instagram", name) ?? socials.instagram}
+              label="Instagram"
+            >
               <Instagram className="h-4 w-4" />
             </IconLink>
           )}

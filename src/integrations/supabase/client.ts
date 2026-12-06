@@ -1,7 +1,11 @@
 // Browser database client. Queries are sent to this app's own local server
 // (/api/local-db), which runs them on the embedded database.
 // Import it like this: import { supabase } from "@/integrations/supabase/client";
-import { createLocalClient, type QueryResult, type QuerySpec } from "@/integrations/local-db/client";
+import {
+  createLocalClient,
+  type QueryResult,
+  type QuerySpec,
+} from "@/integrations/local-db/client";
 import { LOCAL_API_HEADER } from "@/integrations/local-db/local-user";
 
 async function executeRemote(spec: QuerySpec): Promise<QueryResult> {

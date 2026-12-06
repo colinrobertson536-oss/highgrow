@@ -9,7 +9,23 @@ import { z } from "zod";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Search, Building2, Mail, Phone, MapPin, Upload, Download, Tag, Archive, Trash2, CalendarClock, X, Navigation, LocateFixed, Loader2 } from "lucide-react";
+import {
+  Search,
+  Building2,
+  Mail,
+  Phone,
+  MapPin,
+  Upload,
+  Download,
+  Tag,
+  Archive,
+  Trash2,
+  CalendarClock,
+  X,
+  Navigation,
+  LocateFixed,
+  Loader2,
+} from "lucide-react";
 import { getLeads, getMyContext, importLeads } from "@/lib/crm.functions";
 import {
   bulkUpdateLeads,
@@ -442,8 +458,13 @@ function LeadsList() {
       />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Link to="/dashboard" className="mb-2 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-emerald"><ArrowLeftBack className="h-4 w-4" /> Dashboard</Link>
-<h1 className="font-display text-2xl font-bold sm:text-3xl">Leads</h1>
+          <Link
+            to="/dashboard"
+            className="mb-2 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-emerald"
+          >
+            <ArrowLeftBack className="h-4 w-4" /> Dashboard
+          </Link>
+          <h1 className="font-display text-2xl font-bold sm:text-3xl">Leads</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {filtered.length} of {leads?.length ?? 0} stores
           </p>

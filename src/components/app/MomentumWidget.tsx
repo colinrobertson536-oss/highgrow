@@ -8,7 +8,13 @@ import { getMomentum } from "@/lib/field-ai.functions";
 const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 const WIN_KEY = "greenreach.customers.seen";
 
-export function MomentumWidget({ orgId, leads }: { orgId?: string | null; leads: { id: string; business_name: string; status: string }[] }) {
+export function MomentumWidget({
+  orgId,
+  leads,
+}: {
+  orgId?: string | null;
+  leads: { id: string; business_name: string; status: string }[];
+}) {
   const fetchM = useServerFn(getMomentum);
   const { data } = useQuery({
     queryKey: ["momentum", orgId],
@@ -57,7 +63,12 @@ export function MomentumWidget({ orgId, leads }: { orgId?: string | null; leads:
   }, [leads]);
 
   const tiles = [
-    { icon: Flame, label: "Day streak", value: stats.streak, hint: stats.today ? "Done today" : "Send or call today to keep it" },
+    {
+      icon: Flame,
+      label: "Day streak",
+      value: stats.streak,
+      hint: stats.today ? "Done today" : "Send or call today to keep it",
+    },
     { icon: Send, label: "Emails · 7d", value: stats.sent, hint: `${stats.calls} calls` },
     { icon: MessageSquareReply, label: "Replies · 7d", value: stats.replies, hint: "" },
     { icon: CalendarCheck, label: "Meetings booked", value: stats.meetings, hint: "" },

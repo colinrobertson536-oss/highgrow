@@ -44,9 +44,17 @@ describe("send health", () => {
     expect(computeSendHealth({ ...okInput, rateLimitedUntil: 500 }).canSend).toBe(true);
   });
   it("pacing gap still allows a batch; cap exhaustion blocks it", () => {
-    const pacing = computeSendHealth({ ...okInput, guard: { blocked: false, remaining_today: 3, next_send_in_ms: 60_000 } });
+    const pacing = computeSendHealth({
+      ...okInput,
+      guard: { blocked: false, remaining_today: 3, next_send_in_ms: 60_000 },
+    });
     expect(pacing).toMatchObject({ capacity: "pacing", canSend: true, healthy: false });
-    expect(computeSendHealth({ ...okInput, guard: { blocked: false, remaining_today: 0, next_send_in_ms: 0 } }).canSend).toBe(false);
+    expect(
+      computeSendHealth({
+        ...okInput,
+        guard: { blocked: false, remaining_today: 0, next_send_in_ms: 0 },
+      }).canSend,
+    ).toBe(false);
   });
 });
 
@@ -66,21 +74,34 @@ describe("audience filter & stocking fit", () => {
   });
   it("great rating, nearby and contactable is still interest-unverified", () => {
     const f = stockingFit(
-      { business_type: "smoke_shop", email: "a@b.com", phone: "1", website: "x", rating: 4.9, review_count: 500, status: "contacted" },
+      {
+        business_type: "smoke_shop",
+        email: "a@b.com",
+        phone: "1",
+        website: "x",
+        rating: 4.9,
+        review_count: 500,
+        status: "contacted",
+      },
       1_000,
     );
     expect(f.interest).toBe("unverified");
     expect(f.reasons.length).toBeGreaterThan(0);
   });
   it("meeting scheduled / sample sent are only 'interest recorded', not confirmed", () => {
-    expect(stockingFit({ status: "meeting_scheduled" })).toMatchObject({ interest: "recorded", interestEvidence: "Meeting scheduled" });
+    expect(stockingFit({ status: "meeting_scheduled" })).toMatchObject({
+      interest: "recorded",
+      interestEvidence: "Meeting scheduled",
+    });
     expect(stockingFit({ status: "sample_sent" }).interest).toBe("recorded");
     expect(stockingFit({ tags: ["wants-samples"] }).interest).toBe("recorded");
     expect(stockingFit({ status: "replied" }).interest).toBe("unverified");
   });
   it("only explicit buyer evidence confirms", () => {
     expect(stockingFit({ status: "customer" }).interest).toBe("confirmed");
-    expect(stockingFit({ status: "sample_sent", tags: ["buyer-confirmed"] }).interest).toBe("confirmed");
+    expect(stockingFit({ status: "sample_sent", tags: ["buyer-confirmed"] }).interest).toBe(
+      "confirmed",
+    );
   });
 });
 
@@ -117,7 +138,11 @@ describe("AI usage + draft cache keys", () => {
     }
   });
   it("missing token counts stay null, not zero", () => {
-    expect(extractUsage({})).toEqual({ input_tokens: null, output_tokens: null, total_tokens: null });
+    expect(extractUsage({})).toEqual({
+      input_tokens: null,
+      output_tokens: null,
+      total_tokens: null,
+    });
     expect(extractUsage({ usage: { prompt_tokens: 12, completion_tokens: 30 } })).toEqual({
       input_tokens: 12,
       output_tokens: 30,

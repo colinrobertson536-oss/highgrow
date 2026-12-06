@@ -35,7 +35,12 @@ describe("local database", () => {
   it("inserts, filters, updates and deletes with PostgREST semantics", async () => {
     const { data: inserted, error } = await db
       .from("leads")
-      .insert({ org_id: orgId, business_name: "Test Dispensary", tags: ["flower", "local"], email: "" })
+      .insert({
+        org_id: orgId,
+        business_name: "Test Dispensary",
+        tags: ["flower", "local"],
+        email: "",
+      })
       .select("id, business_name, tags, created_at, status")
       .single();
     expect(error).toBeNull();
@@ -47,7 +52,11 @@ describe("local database", () => {
     const byTag = await db.from("leads").select("id").contains("tags", ["local"]);
     expect((byTag.data as { id: string }[]).map((r) => r.id)).toContain(lead.id);
 
-    const noEmail = await db.from("leads").select("id").eq("id", lead.id).or("email.is.null,email.eq.");
+    const noEmail = await db
+      .from("leads")
+      .select("id")
+      .eq("id", lead.id)
+      .or("email.is.null,email.eq.");
     expect(noEmail.data).toHaveLength(1);
 
     const notClosed = await db
@@ -85,7 +94,9 @@ describe("local database", () => {
   it("reports single() mismatches and unknown columns like PostgREST", async () => {
     const none = await db.from("leads").select("id").eq("business_name", "nope-nope").single();
     expect(none.error?.code).toBe("PGRST116");
-    const bad = await db.from("leads").insert({ org_id: orgId, business_name: "x", not_a_column: 1 });
+    const bad = await db
+      .from("leads")
+      .insert({ org_id: orgId, business_name: "x", not_a_column: 1 });
     expect(bad.error?.code).toBe("PGRST204");
     const badTable = await db.from("no_such_table").select("*");
     expect(badTable.error?.code).toBe("PGRST205");
@@ -94,13 +105,19 @@ describe("local database", () => {
   it("upserts on a conflict target and filters JSON paths", async () => {
     const first = await db
       .from("email_suppressions")
-      .upsert({ org_id: orgId, email: "buyer@example.com", reason: "unsubscribe" }, { onConflict: "org_id,email" })
+      .upsert(
+        { org_id: orgId, email: "buyer@example.com", reason: "unsubscribe" },
+        { onConflict: "org_id,email" },
+      )
       .select("id, reason")
       .single();
     expect(first.error).toBeNull();
     const second = await db
       .from("email_suppressions")
-      .upsert({ org_id: orgId, email: "buyer@example.com", reason: "bounce" }, { onConflict: "org_id,email" })
+      .upsert(
+        { org_id: orgId, email: "buyer@example.com", reason: "bounce" },
+        { onConflict: "org_id,email" },
+      )
       .select("id, reason")
       .single();
     expect(second.data).toEqual({ id: (first.data as { id: string }).id, reason: "bounce" });

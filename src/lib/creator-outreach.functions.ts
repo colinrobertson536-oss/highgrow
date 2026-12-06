@@ -1,7 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { buildCreatorPitchPrompt, CREATOR_PITCH_BOUNDARIES, CREATOR_PITCH_PROMPT_VERSION } from "@/lib/creator-pitch-prompt";
+import {
+  buildCreatorPitchPrompt,
+  CREATOR_PITCH_BOUNDARIES,
+  CREATOR_PITCH_PROMPT_VERSION,
+} from "@/lib/creator-pitch-prompt";
 
 const TONES = ["fan", "casual", "professional", "funny", "short"] as const;
 
@@ -27,7 +31,6 @@ export const draftCreatorOutreach = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }) => {
-
     const prompt = buildCreatorPitchPrompt(data);
 
     const { callAi } = await import("@/server/ai-call.server");
@@ -41,7 +44,10 @@ export const draftCreatorOutreach = createServerFn({ method: "POST" })
         promptVersion: CREATOR_PITCH_PROMPT_VERSION,
         body: {
           messages: [
-            { role: "system", content: `You are a factual copywriter. Reply with only valid JSON. ${CREATOR_PITCH_BOUNDARIES}` },
+            {
+              role: "system",
+              content: `You are a factual copywriter. Reply with only valid JSON. ${CREATOR_PITCH_BOUNDARIES}`,
+            },
             { role: "user", content: prompt },
           ],
         },
@@ -51,7 +57,9 @@ export const draftCreatorOutreach = createServerFn({ method: "POST" })
         cache: lead_id ? { context: rest, style: tone } : null,
         regenerate,
       },
-      (json) => (json as { choices?: { message?: { content?: string } }[] }).choices?.[0]?.message?.content ?? "",
+      (json) =>
+        (json as { choices?: { message?: { content?: string } }[] }).choices?.[0]?.message
+          ?.content ?? "",
     )) as { output: string; cached: boolean };
     const match = raw.match(/\{[\s\S]*\}/);
     if (!match) return { subject: `Collab with ${data.name}?`, body: raw.trim(), cached };
