@@ -13,15 +13,6 @@ async function gmailKeys(): Promise<{ id: string; key: string }[]> {
   return (await listGmailAccounts()).map((a) => ({ id: a.id, key: a.id }));
 }
 
-/**
- * Gmail search for a lead's replies. Skips sent mail and drafts so that when a
- * lead's address is also one of your connected inboxes, your own outgoing mail
- * in that inbox isn't mistaken for a reply.
- */
-export function replySearchQuery(email: string): string {
-  return `from:${email} -in:sent -in:drafts newer_than:60d`;
-}
-
 async function gmailFetch(input: string | URL, init?: RequestInit): Promise<Response> {
   const { gmailFetch: run } = await import("@/server/gmail-oauth.server");
   return run(input, init);
@@ -96,8 +87,7 @@ async function fetchProfile(
       const detail = (await res.text().catch(() => "")).slice(0, 200);
       // Gmail reports per-minute quota limits as 403 (rateLimitExceeded /
       // "Quota exceeded"), which is not an authorization problem.
-      const rateLimited =
-        res.status === 429 || /quota exceeded|rate ?limit/i.test(detail);
+      const rateLimited = res.status === 429 || /quota exceeded|rate ?limit/i.test(detail);
       const reason = rateLimited
         ? "Rate limited by Gmail — this clears on its own in a minute or two."
         : res.status === 401 || res.status === 403
@@ -898,84 +888,147 @@ export const scanEmailReplies = createServerFn({ method: "POST" })
         if ((ignoredRows ?? []).length < 1000) break;
       }
 
-      // ============ Global bounce sweep ============
-      // Instead of running one Mailer-Daemon query per lead (thousands of calls,
-      // times out), scan each inbox once for all bounce notifications and
-      // extract the failed recipient addresses in one pass.
+      // ============ One pass over each inbox's new mail ============
+      // Read only mail received since the last scan (the first scan looks back
+      // 60 days), sort bounce notices from ordinary mail, and match senders to
+      // leads. This replaces one Gmail search per lead per inbox on every scan,
+      // which took minutes and ran into Gmail's per-minute quota.
+      const { classifyMessage, inboundRangeQuery, loadScanState, mapLimit, withRetry } =
+        await import("@/lib/reply-scan");
+      const { getSetting, setSetting } = await import("@/server/settings/settings.server");
+      const leadsByEmail = new Set(leads.map((l) => (l.email as string).trim().toLowerCase()));
+      const accountEmails = await Promise.all(
+        keys.map(async (k) => (await fetchProfile(gmailAuth, k.key)).email),
+      );
       const bouncedEmails = new Set<string>();
-      const bounceQ =
-        `(from:mailer-daemon OR from:postmaster OR ` +
-        `subject:"Delivery Status Notification" OR ` +
-        `subject:"Undelivered Mail Returned to Sender" OR ` +
-        `subject:"Address not found" OR ` +
-        `subject:"Mail delivery failed") newer_than:365d`;
+      type Found = {
+        account: string;
+        when: string | null;
+        msgId: string;
+        keyIdx: number;
+        ts: number;
+      };
+      const latestByEmail = new Map<string, Found>();
+      const scanStarted = Math.floor(Date.now() / 1000);
+      const FIRST_SCAN_DAYS = 60;
+      const OVERLAP_SEC = 10 * 60;
+      const MAX_PAGES = 20; // up to 2,000 messages per inbox per scan
 
-      for (const acct of keys) {
-        let pageToken: string | undefined;
-        let pages = 0;
-        while (pages < 10) {
-          pages++;
-          const listUrl =
-            `${GATEWAY_URL}/users/me/messages?maxResults=100` +
-            `&q=${encodeURIComponent(bounceQ)}` +
-            (pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : "");
-          let listRes: Response;
-          try {
-            listRes = await gmailFetch(listUrl, {
-              headers: {
-                "X-Connection-Api-Key": acct.key,
-              },
-            });
-          } catch {
-            break;
-          }
-          if (!listRes.ok) break;
-          const listJson = (await listRes.json()) as {
-            messages?: { id: string }[];
-            nextPageToken?: string;
-          };
-          const msgs = listJson.messages ?? [];
-          for (const m of msgs) {
+      for (let ki = 0; ki < keys.length; ki++) {
+        const acct = keys[ki];
+        const own = (accountEmails[ki] ?? acct.id).toLowerCase();
+        const cursorKey = `gmail.reply_scan_after.${acct.id}` as const;
+        let pagesLeft = MAX_PAGES;
+
+        // Read inbound mail in (after, before), newest first. Returns whether
+        // the whole range was read and the oldest time (seconds) that every
+        // newer message has been read up to, so a cut-short pass can resume.
+        const scanRange = async (
+          after: number,
+          before?: number,
+        ): Promise<{ complete: boolean; doneDownTo: number | null }> => {
+          const q = inboundRangeQuery(after, before);
+          let pageToken: string | undefined;
+          let doneDownTo: number | null = null;
+          while (pagesLeft > 0) {
+            pagesLeft--;
+            let listRes: Response;
             try {
-              const mr = await gmailFetch(
-                `${GATEWAY_URL}/users/me/messages/${m.id}?format=metadata` +
-                  `&metadataHeaders=Subject&metadataHeaders=X-Failed-Recipients&metadataHeaders=To`,
-                {
-                  headers: {
-                    "X-Connection-Api-Key": acct.key,
-                  },
-                },
+              listRes = await withRetry(() =>
+                gmailFetch(
+                  `${GATEWAY_URL}/users/me/messages?maxResults=100&q=${encodeURIComponent(q)}` +
+                    (pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""),
+                  { headers: { "X-Connection-Api-Key": acct.key } },
+                ),
               );
-              if (!mr.ok) continue;
-              const mj = (await mr.json()) as {
-                snippet?: string;
-                payload?: { headers?: { name?: string; value?: string }[] };
-              };
-              const headers = mj.payload?.headers ?? [];
-              const failed =
-                headers.find((h) => h.name?.toLowerCase() === "x-failed-recipients")?.value ?? "";
-              const subject = headers.find((h) => h.name?.toLowerCase() === "subject")?.value ?? "";
-              const hay = `${failed} ${subject} ${mj.snippet ?? ""}`;
-              const emailRe = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi;
-              const found = hay.match(emailRe) ?? [];
-              for (const e of found) {
-                const low = e.toLowerCase();
-                if (
-                  low.includes("mailer-daemon") ||
-                  low.includes("postmaster") ||
-                  low.startsWith("noreply@") ||
-                  low.startsWith("no-reply@")
-                )
-                  continue;
-                bouncedEmails.add(low);
-              }
             } catch {
-              // best effort per message
+              return { complete: false, doneDownTo };
             }
+            if (!listRes.ok) {
+              console.warn(`[reply-scan] ${acct.id}: list failed (${listRes.status})`);
+              return { complete: false, doneDownTo };
+            }
+            const listJson = (await listRes.json()) as {
+              messages?: { id: string }[];
+              nextPageToken?: string;
+            };
+            let misses = 0;
+            let pageOldest: number | null = null;
+            await mapLimit(listJson.messages ?? [], 3, async (m) => {
+              try {
+                const mr = await withRetry(() =>
+                  gmailFetch(
+                    `${GATEWAY_URL}/users/me/messages/${m.id}?format=metadata` +
+                      `&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=X-Failed-Recipients`,
+                    { headers: { "X-Connection-Api-Key": acct.key } },
+                  ),
+                );
+                // A message deleted between list and read is fine to skip.
+                if (mr.status === 404) return;
+                if (!mr.ok) {
+                  misses++;
+                  return;
+                }
+                const mj = (await mr.json()) as {
+                  snippet?: string;
+                  internalDate?: string;
+                  payload?: { headers?: { name?: string; value?: string }[] };
+                };
+                const ts = Number(mj.internalDate ?? 0);
+                if (ts > 0) {
+                  const sec = Math.floor(ts / 1000);
+                  pageOldest = pageOldest === null ? sec : Math.min(pageOldest, sec);
+                }
+                const msg = classifyMessage(mj.payload?.headers ?? [], mj.snippet ?? "");
+                if (msg.kind === "bounce") {
+                  for (const e of msg.failed) bouncedEmails.add(e);
+                  return;
+                }
+                if (msg.kind !== "mail" || msg.from === own || !leadsByEmail.has(msg.from)) return;
+                const prev = latestByEmail.get(msg.from);
+                if (!prev || ts > prev.ts)
+                  latestByEmail.set(msg.from, {
+                    account: accountEmails[ki] ?? "Connected inbox",
+                    when: ts ? new Date(ts).toISOString() : null,
+                    msgId: m.id,
+                    keyIdx: ki,
+                    ts,
+                  });
+              } catch {
+                misses++;
+              }
+            });
+            if (misses > 0) {
+              // Usually Gmail's per-minute limit: stop and resume next scan.
+              console.warn(`[reply-scan] ${acct.id}: ${misses} reads refused; resuming next scan`);
+              return { complete: false, doneDownTo };
+            }
+            if (pageOldest !== null) doneDownTo = pageOldest;
+            pageToken = listJson.nextPageToken;
+            if (!pageToken) return { complete: true, doneDownTo };
           }
-          pageToken = listJson.nextPageToken;
-          if (!pageToken) break;
+          return { complete: false, doneDownTo };
+        };
+
+        const state = loadScanState(await getSetting(cursorKey), scanStarted, FIRST_SCAN_DAYS);
+        // 1. New mail since the last finished scan.
+        if (state.through < scanStarted) {
+          const r = await scanRange(state.through - OVERLAP_SEC);
+          if (r.complete) {
+            state.through = scanStarted;
+          } else if (!state.gap && r.doneDownTo !== null) {
+            // Newest part read; keep the unread middle as the gap to finish.
+            state.gap = { lo: state.through - OVERLAP_SEC, hi: r.doneDownTo };
+            state.through = scanStarted;
+          }
         }
+        // 2. Finish older mail a previous scan didn't get to (first 60 days, or after a limit).
+        if (state.gap && state.through === scanStarted && pagesLeft > 0) {
+          const r = await scanRange(state.gap.lo, state.gap.hi + 1);
+          if (r.complete) state.gap = undefined;
+          else if (r.doneDownTo !== null) state.gap.hi = r.doneDownTo;
+        }
+        await setSetting(cursorKey, JSON.stringify(state));
       }
 
       // Match bounced addresses back to leads and flip status.
@@ -1013,9 +1066,6 @@ export const scanEmailReplies = createServerFn({ method: "POST" })
       }
 
       // ============ Reply + negotiation detection ============
-      const accountEmails = await Promise.all(
-        keys.map(async (k) => (await fetchProfile(gmailAuth, k.key)).email),
-      );
       const hits: ReplyHit[] = [];
       let negotiations = 0;
       let autoReplies = 0;
@@ -1023,56 +1073,7 @@ export const scanEmailReplies = createServerFn({ method: "POST" })
       for (const lead of leads) {
         if (nowBounced.has(lead.id) || lead.status === "bounced" || ignored.has(lead.id)) continue;
 
-        const email = (lead.email as string).toLowerCase();
-        let found: { account: string; when: string | null; msgId: string; keyIdx: number } | null =
-          null;
-
-        for (let i = 0; i < keys.length && !found; i++) {
-          const acct = keys[i];
-          try {
-            const res = await gmailFetch(
-              `${GATEWAY_URL}/users/me/messages?maxResults=1&q=${encodeURIComponent(
-                replySearchQuery(email),
-              )}`,
-              {
-                headers: {
-                  "X-Connection-Api-Key": acct.key,
-                },
-              },
-            );
-            if (!res.ok) continue;
-            const list = (await res.json()) as { messages?: { id: string }[] };
-            const msgId = list.messages?.[0]?.id;
-            if (!msgId) continue;
-
-            let when: string | null = null;
-            try {
-              const mr = await gmailFetch(
-                `${GATEWAY_URL}/users/me/messages/${msgId}?format=metadata&metadataHeaders=Date`,
-                {
-                  headers: {
-                    "X-Connection-Api-Key": acct.key,
-                  },
-                },
-              );
-              if (mr.ok) {
-                const mj = (await mr.json()) as { internalDate?: string };
-                if (mj.internalDate) when = new Date(Number(mj.internalDate)).toISOString();
-              }
-            } catch {
-              // date is best-effort
-            }
-            found = {
-              account: accountEmails[i] ?? "Connected inbox",
-              when,
-              msgId,
-              keyIdx: i,
-            };
-          } catch {
-            // try next inbox
-          }
-        }
-
+        const found = latestByEmail.get((lead.email as string).trim().toLowerCase());
         if (!found) continue;
 
         // Grab the message body, detect auto-replies, and score negotiation keywords.

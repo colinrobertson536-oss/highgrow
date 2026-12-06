@@ -18,7 +18,7 @@ An open-source desktop CRM for the cannabis industry. It's a clean public fork o
 `npm install` · `npm run desktop` (build + open in Electron) · `npm run dist:mac` · `npm run dev` (PowerShell: `$env:HIGHGROW_DATA_DIR=".data"; npm run dev`) · `npm test` · `npm run typecheck` · `npm run build` · `npm start`
 
 ## Rules
-- Keep the tests passing (208 now) and the type check clean before each commit.
+- Keep the tests passing (223 now) and the type check clean before each commit.
 - Windows and Mac both matter. Use `path.join` instead of hard-coded `/` paths. Avoid native modules where possible (PGlite was chosen for that); any that are added need prebuilt binaries for Windows, macOS arm64 and macOS x64. The Mac app can be built locally with `npm run dist:mac` (unsigned arm64 `.dmg`/`.zip` in `release/`); Windows installers need a Windows machine or GitHub Actions.
 - Never commit `.env`, API keys or `*.db` files.
 - One user per install: don't add logins or multi-tenant code back.

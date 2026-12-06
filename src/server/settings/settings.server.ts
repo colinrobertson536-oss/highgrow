@@ -17,7 +17,10 @@ export const SETTING_KEYS = {
   mailgunRegion: "mailgun.region",
 } as const;
 
-export type SettingKey = (typeof SETTING_KEYS)[keyof typeof SETTING_KEYS] | `gmail.token.${string}`;
+export type SettingKey =
+  | (typeof SETTING_KEYS)[keyof typeof SETTING_KEYS]
+  | `gmail.token.${string}`
+  | `gmail.reply_scan_after.${string}`;
 
 const SECRET_KEYS = new Set<string>([
   SETTING_KEYS.aiApiKey,
