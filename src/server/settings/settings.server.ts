@@ -15,6 +15,7 @@ export const SETTING_KEYS = {
   googleClientSecret: "google.oauth_client_secret",
   mailgunApiKey: "mailgun.api_key",
   mailgunRegion: "mailgun.region",
+  sendFrom: "gmail.send_from",
 } as const;
 
 export type SettingKey =

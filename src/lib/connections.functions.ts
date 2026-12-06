@@ -190,3 +190,20 @@ export const getMapsBrowserKey = createServerFn({ method: "GET" })
     const { getSetting, SETTING_KEYS: K } = await import("@/server/settings/settings.server");
     return { key: (await getSetting(K.mapsBrowserKey)) ?? (await getSetting(K.placesKey)) };
   });
+
+/** Which connected Gmail inbox email goes out from (kept in the app's database). */
+export const getSendFrom = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => {
+    const { getSetting, SETTING_KEYS: K } = await import("@/server/settings/settings.server");
+    return { id: await getSetting(K.sendFrom) };
+  });
+
+export const saveSendFrom = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().max(320).nullable() }).parse(d))
+  .handler(async ({ data }) => {
+    const { setSetting, SETTING_KEYS: K } = await import("@/server/settings/settings.server");
+    await setSetting(K.sendFrom, data.id);
+    return { ok: true };
+  });
