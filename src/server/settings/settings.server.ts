@@ -16,6 +16,7 @@ export const SETTING_KEYS = {
   mailgunApiKey: "mailgun.api_key",
   mailgunRegion: "mailgun.region",
   sendFrom: "gmail.send_from",
+  homeBase: "location.home_base",
 } as const;
 
 export type SettingKey =

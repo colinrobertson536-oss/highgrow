@@ -4,7 +4,7 @@
 // free port bound to 127.0.0.1 only, then opens a window on it. Data lives in
 // Electron's userData folder (macOS ~/Library/Application Support/Highgrow,
 // Windows %APPDATA%\Highgrow).
-import { app, BrowserWindow, Menu, shell, dialog } from "electron";
+import { app, BrowserWindow, Menu, shell, dialog, session } from "electron";
 import net from "node:net";
 import path from "node:path";
 import fs from "node:fs";
@@ -20,16 +20,29 @@ function serverEntry() {
   return path.join(here, "..", ".output", "server", "index.mjs");
 }
 
-function freePort() {
+// The same port every launch keeps the page's address the same, so things the
+// window remembers (theme, last location) survive a restart. If another
+// program has it, any free port works.
+const PREFERRED_PORT = 47820;
+
+function listenOn(port) {
   return new Promise((resolve, reject) => {
     const srv = net.createServer();
     srv.unref();
     srv.on("error", reject);
-    srv.listen(0, "127.0.0.1", () => {
-      const { port } = srv.address();
-      srv.close(() => resolve(port));
+    srv.listen(port, "127.0.0.1", () => {
+      const { port: got } = srv.address();
+      srv.close(() => resolve(got));
     });
   });
+}
+
+async function freePort() {
+  try {
+    return await listenOn(PREFERRED_PORT);
+  } catch {
+    return listenOn(0);
+  }
 }
 
 async function waitForServer(url, timeoutMs = 30_000) {
@@ -65,6 +78,18 @@ async function startServer() {
 
 function isAppUrl(url) {
   return url.startsWith(baseUrl + "/") || url === baseUrl;
+}
+
+// The app's own pages may ask for location (Near me, day routes); nothing
+// else is granted. The OS still asks the user the first time.
+function allowLocation() {
+  const allowed = new Set(["geolocation"]);
+  session.defaultSession.setPermissionRequestHandler((wc, permission, callback, details) => {
+    callback(allowed.has(permission) && isAppUrl(details.requestingUrl ?? wc.getURL()));
+  });
+  session.defaultSession.setPermissionCheckHandler((_wc, permission, origin) => {
+    return allowed.has(permission) && isAppUrl(origin ?? "");
+  });
 }
 
 function createWindow() {
@@ -161,6 +186,7 @@ if (!app.requestSingleInstanceLock()) {
       app.quit();
       return;
     }
+    allowLocation();
     createWindow();
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();

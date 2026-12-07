@@ -11,12 +11,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Send, Sparkles, Mail, Pencil, Inbox, Loader2, MapPin, Clock, X } from "lucide-react";
-import {
-  useUserLocation,
-  setUserLocation,
-  applyFallbackLocation,
-  FALLBACK_ADDRESS,
-} from "@/lib/geo-store";
+import { useUserLocation, requestUserLocation, locateMessage } from "@/lib/geo-store";
 import { haversineMeters, formatDistance } from "@/lib/proximity";
 import { getLeads, getMyContext, getOutreachActivity } from "@/lib/crm.functions";
 import { getGmailAccounts } from "@/lib/gmail.functions";
@@ -361,33 +356,20 @@ function ScopedOutreachPage({ scope }: { scope: BrowserScope }) {
       setSortNearby(true);
       return;
     }
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-      toast.error("Geolocation isn't supported on this device.");
-      return;
-    }
     setGeoLoading(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setUserLocation({
-          coords: { lat: pos.coords.latitude, lng: pos.coords.longitude },
-        });
-        setSortNearby(true);
-        setGeoLoading(false);
-        toast.success("Sorting by distance from you.");
-      },
-      (err) => {
-        setGeoLoading(false);
-        applyFallbackLocation();
-        setSortNearby(true);
-        toast.info(
-          err.code === err.PERMISSION_DENIED
-            ? `Location off — sorting by distance from ${FALLBACK_ADDRESS}.`
-            : `Couldn't get your location — using ${FALLBACK_ADDRESS} as your base.`,
-        );
-      },
-
-      { enableHighAccuracy: false, timeout: 8000, maximumAge: 60_000 },
-    );
+    void requestUserLocation().then((r) => {
+      setGeoLoading(false);
+      if (r === "none") {
+        toast.info(locateMessage(r));
+        return;
+      }
+      setSortNearby(true);
+      toast.success(
+        r === "device"
+          ? "Sorting by distance from you."
+          : "Sorting by distance from your home base.",
+      );
+    });
   };
 
   const distanceOf = (l: LeadRow) =>

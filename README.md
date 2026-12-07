@@ -4,26 +4,54 @@
 
 Highgrow helps brands, distributors and sales reps find dispensaries, track leads, plan store visits, and write and send outreach, with help from AI if you want it. Your retailer lists and contacts stay on your machine. You connect your own API keys, so there's no subscription.
 
-> **Status: early, in the middle of a rebuild.** Highgrow started as a hosted web app and is being turned into a desktop app for Mac and Windows. See [docs/PLAN.md](docs/PLAN.md) for the roadmap. It now runs entirely on your computer with a built-in database. Search, AI drafting and email sending still need their API key setup (Phase 2), so for now it's mainly for developers. Installers will appear on the [Releases](../../releases) page once Phase 3 is done.
+![Highgrow dashboard](docs/screenshots/dashboard.png)
+
+## Install
+
+Download the latest version from the [Releases page](https://github.com/colinrobertson536-oss/highgrow/releases/latest).
+
+**Mac**
+
+1. Download the `.dmg` for your Mac: `mac-arm64` for Apple Silicon (M1 and later), `mac-x64` for older Intel Macs. To check, open → About This Mac and look at "Chip".
+2. Open the `.dmg` and drag Highgrow into Applications.
+3. Open Highgrow. The first time, macOS says it can't check the app, because Highgrow isn't signed with a paid Apple certificate. Click **Done**, open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to Highgrow. You only do this once.
+
+**Windows**
+
+1. Download `Highgrow-Setup-<version>.exe`.
+2. Run it. If Windows shows "Windows protected your PC", click **More info → Run anyway** (the installer isn't signed yet).
+3. Pick where to install it. You'll get a Start menu and desktop shortcut.
+
+Your data stays in your user folder (Mac `~/Library/Application Support/Highgrow`, Windows `%APPDATA%\Highgrow`), so updating or reinstalling keeps it. **Help → Open Data Folder** shows where it is.
+
+**First steps:** open **Settings**, add your keys under Connections (see the table below), connect a Gmail inbox, and set a home base address so distance features work even when location is off.
+
+## Screenshots
+
+|                                                                                                              |                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| ![Leads](docs/screenshots/leads.png) **Leads:** every store, sortable by distance from you                   | ![Discover](docs/screenshots/discover.png) **Discover:** search Google for dispensaries and smoke shops |
+| ![Pipeline](docs/screenshots/pipeline.png) **Pipeline:** drag stores between stages                          | ![Map](docs/screenshots/map.png) **Map:** all your leads, plus day routes for store visits              |
+| ![Outreach](docs/screenshots/outreach.png) **Outreach:** AI drafts, sent through your Gmail with send limits | ![Events](docs/screenshots/events.png) **Events:** cannabis trade shows and expos                       |
 
 ## Features
 
-- **Discover:** find dispensaries and smoke shops by area using Google Places, then import them as leads.
+- **Discover:** find dispensaries and smoke shops by area using Google Places, then save them as leads.
 - **Leads and pipeline:** a drag-and-drop pipeline, contacts, notes, attachments, tags and duplicate cleanup.
-- **Outreach:** AI-drafted cold emails and follow-ups with safety rails, including send pacing, daily caps, a suppression list, and approval of the exact draft before a bulk send.
+- **Outreach:** AI-drafted cold emails and follow-ups with safety rails: at least 5 minutes between sends, daily and weekly caps, a suppression list, unsubscribe links, and approval of the exact draft before a bulk send.
 - **Reply inbox:** see who answered and draft replies.
-- **Map and day routes:** plan store visits and see your next stops.
+- **Map and day routes:** see every lead on a map and plan a day of store visits from where you are.
 - **Events:** a calendar of cannabis trade shows and conferences.
-- **Tasks and dashboard:** follow-up lanes, deals to close and a weekly scorecard.
-- **Creators:** find and pitch social media creators.
+- **Tasks and dashboard:** follow-ups due, replies waiting, nearest uncontacted stores and your weekly momentum.
+- **Social:** industry leaders and creators worth reaching out to.
 
 ## What you'll need
 
-| For | You bring | Rough cost |
-|---|---|---|
-| AI drafting | A Google Gemini, OpenAI, Anthropic or OpenRouter key, or a free local model through [Ollama](https://ollama.com) | Usually cents a day, or free |
-| Store discovery and map | A Google Maps Platform key (Places API (New), Geocoding, Maps JavaScript) | Google's free monthly usage covers light use |
-| Sending email | Gmail through your own Google OAuth client (setup steps are in Settings), or a Mailgun or Resend key | Free to low |
+| For                                | You bring                                                                                                        | Rough cost                                   |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| AI drafting                        | A Google Gemini, OpenAI, Anthropic or OpenRouter key, or a free local model through [Ollama](https://ollama.com) | Usually cents a day, or free                 |
+| Store discovery, map and home base | A Google Maps Platform key (Places API (New), Geocoding, Maps JavaScript)                                        | Google's free monthly usage covers light use |
+| Sending email                      | Gmail through your own Google OAuth client (setup steps are in Settings), or a Mailgun or Resend key             | Free to low                                  |
 
 ## Developing
 

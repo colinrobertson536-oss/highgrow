@@ -1,5 +1,16 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { LayoutDashboard, Compass, Mail, Share2, CalendarDays, Map, Settings } from "lucide-react";
+import {
+  LayoutDashboard,
+  Compass,
+  Mail,
+  Share2,
+  CalendarDays,
+  Map,
+  Settings,
+  Store,
+  KanbanSquare,
+  ListTodo,
+} from "lucide-react";
 
 import {
   Sidebar,
@@ -15,6 +26,9 @@ import {
 
 const items = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
+  { title: "Leads", url: "/leads", icon: Store },
+  { title: "Pipeline", url: "/pipeline", icon: KanbanSquare },
+  { title: "Tasks", url: "/tasks", icon: ListTodo },
   { title: "Discover", url: "/discover", icon: Compass },
   { title: "Outreach", url: "/outreach", icon: Mail },
   { title: "Social", url: "/social", icon: Share2 },

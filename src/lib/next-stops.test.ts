@@ -76,3 +76,16 @@ describe("Your next stops", () => {
     ]);
   });
 });
+
+describe("Your next stops without a location", () => {
+  it("keeps visits and events in date order when there's no location", () => {
+    const r = nextStops(
+      [visit("b", 39.7, -104.9), visit("a", null, null)],
+      [event("later", "Denver", "CO", "2026-10-20"), event("soon", "Nowhere", "ZZ")],
+      null,
+      now,
+    );
+    expect(r.visits.map((v) => v.meters)).toEqual([Infinity, Infinity]);
+    expect(r.nearbyEvents.map((e) => e.event.id)).toEqual(["later", "soon"]);
+  });
+});

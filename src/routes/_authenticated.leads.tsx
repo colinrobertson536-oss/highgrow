@@ -48,9 +48,8 @@ import { proximityPriority } from "@/lib/proximity";
 import { isCleanEmail } from "@/lib/email-sanitize";
 import {
   useUserLocation,
-  setUserLocation,
-  applyFallbackLocation,
-  FALLBACK_ADDRESS,
+  requestUserLocation,
+  locateMessage,
   clearUserLocation,
 } from "@/lib/geo-store";
 import { LEAD_EXPORT_COLUMNS, downloadCSV, parseCSV, toCSV } from "@/lib/csv";
@@ -295,33 +294,20 @@ function LeadsList() {
   );
 
   const enableNearMe = () => {
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-      toast.error("Geolocation isn't supported on this device.");
-      return;
-    }
     setGeoLoading(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setUserLocation({
-          coords: { lat: pos.coords.latitude, lng: pos.coords.longitude },
-        });
-        setGeoLoading(false);
-        setPage(0);
-        toast.success("Sorting your leads by distance from you.");
-      },
-      (err) => {
-        setGeoLoading(false);
-        applyFallbackLocation();
-        setPage(0);
-        toast.info(
-          err.code === err.PERMISSION_DENIED
-            ? `Location off — sorting by distance from ${FALLBACK_ADDRESS}.`
-            : `Couldn't get your location — using ${FALLBACK_ADDRESS} as your base.`,
-        );
-      },
-
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
-    );
+    void requestUserLocation().then((r) => {
+      setGeoLoading(false);
+      if (r === "none") {
+        toast.info(locateMessage(r));
+        return;
+      }
+      setPage(0);
+      toast.success(
+        r === "device"
+          ? "Sorting your leads by distance from you."
+          : "Sorting your leads by distance from your home base.",
+      );
+    });
   };
 
   const toggleSelect = (id: string) => {
@@ -778,13 +764,13 @@ function LeadsList() {
                       aria-label="Select page"
                     />
                   </th>
-                  <th className="px-3 py-3 font-medium">Business</th>
-                  <th className="hidden px-3 py-3 font-medium lg:table-cell">Type</th>
+                  <th className="w-[30%] px-3 py-3 font-medium">Business</th>
+                  <th className="hidden w-[110px] px-3 py-3 font-medium lg:table-cell">Type</th>
                   <th className="hidden px-3 py-3 font-medium xl:table-cell">Contact</th>
                   <th className="hidden px-3 py-3 font-medium lg:table-cell">Location</th>
                   <th className="w-[130px] px-3 py-3 font-medium">Stage</th>
                   <th className="hidden w-[100px] px-3 py-3 font-medium lg:table-cell">Priority</th>
-                  <th className="w-[110px] px-3 py-3 text-right font-medium">Revenue</th>
+                  <th className="w-[90px] px-3 py-3 text-right font-medium">Revenue</th>
                   <th className="hidden w-[120px] px-3 py-3 font-medium xl:table-cell">
                     Follow-up
                   </th>

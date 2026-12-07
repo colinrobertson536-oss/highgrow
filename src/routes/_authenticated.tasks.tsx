@@ -19,7 +19,7 @@ import {
   MapPin,
   LocateFixed,
 } from "lucide-react";
-import { useEnsureLocation, requestUserLocation, FALLBACK_COORDS } from "@/lib/geo-store";
+import { useEnsureLocation, requestUserLocation, locationLabel } from "@/lib/geo-store";
 import { CANNABIS_EVENTS, EVENT_CITY_COORDS } from "@/lib/cannabis-events";
 
 function miles(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
@@ -87,10 +87,7 @@ function TasksPage() {
   });
   const [open, setOpen] = useState(false);
   const loc = useEnsureLocation();
-  const here = loc.coords ?? FALLBACK_COORDS;
-  const usingFallback =
-    !loc.coords ||
-    (loc.coords.lat === FALLBACK_COORDS.lat && loc.coords.lng === FALLBACK_COORDS.lng);
+  const here = loc.coords;
 
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ["tasks"] });
@@ -141,7 +138,7 @@ function TasksPage() {
     tomorrow.setDate(tomorrow.getDate() + 1);
     const dist = (t: TaskRow) => {
       const l = t.leads as { latitude?: number | null; longitude?: number | null } | null;
-      if (t.task_type !== "visit_store" || l?.latitude == null || l?.longitude == null)
+      if (!here || t.task_type !== "visit_store" || l?.latitude == null || l?.longitude == null)
         return Infinity;
       return miles(here, { lat: l.latitude, lng: l.longitude });
     };
@@ -165,19 +162,19 @@ function TasksPage() {
       upcoming: open.filter((t) => !t.due_date || new Date(t.due_date) >= tomorrow),
       completed: done,
     };
-  }, [tasks, here.lat, here.lng]);
+  }, [tasks, here?.lat, here?.lng]);
 
   const nearbyEvents = useMemo(() => {
     const now = Date.now();
     return CANNABIS_EVENTS.filter((e) => new Date(e.end).getTime() >= now)
       .map((e) => {
         const c = EVENT_CITY_COORDS[`${e.city},${e.state}`];
-        return { e, d: c ? miles(here, c) : Infinity };
+        return { e, d: c && here ? miles(here, c) : Infinity };
       })
-      .filter((x) => x.d !== Infinity)
-      .sort((a, b) => a.d - b.d)
+      .filter((x) => !here || x.d !== Infinity)
+      .sort((a, b) => (here ? a.d - b.d : a.e.start.localeCompare(b.e.start)))
       .slice(0, 4);
-  }, [here.lat, here.lng]);
+  }, [here?.lat, here?.lng]);
 
   return (
     <div className="mx-auto max-w-[1000px] space-y-6 p-4 sm:p-6 lg:p-8">
@@ -235,14 +232,12 @@ function TasksPage() {
             </h2>
             <button
               type="button"
-              onClick={() => requestUserLocation()}
+              onClick={() => void requestUserLocation()}
               title="Use my current location"
               className="flex items-center gap-1 text-xs text-muted-foreground hover:text-emerald"
             >
               <LocateFixed className="h-3.5 w-3.5" />
-              {usingFallback
-                ? "From Highlands Ranch (fallback) — tap to locate me"
-                : (loc.city ?? "From your location")}
+              {loc.source === "device" ? locationLabel(loc) : `${locationLabel(loc)} · Locate me`}
             </button>
           </div>
           <div className="space-y-2">
@@ -265,7 +260,7 @@ function TasksPage() {
                   </p>
                 </div>
                 <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-                  <MapPin className="h-3 w-3" /> {Math.round(d)} mi
+                  <MapPin className="h-3 w-3" /> {Number.isFinite(d) ? `${Math.round(d)} mi` : "—"}
                 </span>
               </a>
             ))}

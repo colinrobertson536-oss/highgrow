@@ -250,7 +250,7 @@ function EventsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-[1400px] space-y-6 p-4 sm:p-6 lg:p-8">
       <header className="space-y-1">
         <h1 className="font-display text-2xl font-bold">Events</h1>
         <p className="text-sm text-muted-foreground">

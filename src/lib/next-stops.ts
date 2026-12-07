@@ -11,16 +11,20 @@ export type ScheduledStop = {
   leads: { latitude: number | null; longitude: number | null } | null;
 };
 
+/** Nearest first; unknown distances (Infinity) last and equal to each other. */
+const byMeters = (a: { meters: number }, b: { meters: number }) =>
+  a.meters === b.meters ? 0 : a.meters < b.meters ? -1 : 1;
+
 export function nextStops<T extends ScheduledStop>(
   tasks: T[],
   events: CannabisEvent[],
-  here: { lat: number; lng: number },
+  here: { lat: number; lng: number } | null,
   now: Date,
 ) {
   const dayStart = new Date(now);
   dayStart.setHours(0, 0, 0, 0);
   const distance = (lead: ScheduledStop["leads"]) =>
-    lead?.latitude != null && lead.longitude != null
+    here && lead?.latitude != null && lead.longitude != null
       ? haversineMeters(here.lat, here.lng, lead.latitude, lead.longitude)
       : Infinity;
   const open = tasks.filter((t) => t.status === "open");
@@ -29,7 +33,7 @@ export function nextStops<T extends ScheduledStop>(
     .map((task) => ({ task, meters: distance(task.leads) }))
     .sort(
       (a, b) =>
-        a.meters - b.meters || (a.task.due_date ?? "9999").localeCompare(b.task.due_date ?? "9999"),
+        byMeters(a, b) || (a.task.due_date ?? "9999").localeCompare(b.task.due_date ?? "9999"),
     );
   const meetings = open
     .filter((t) => t.task_type === "meeting" && t.due_date && new Date(t.due_date) >= now)
@@ -38,10 +42,11 @@ export function nextStops<T extends ScheduledStop>(
     .filter((e) => new Date(`${e.end}T23:59:59`) >= dayStart)
     .flatMap((event) => {
       const coords = eventCoords(event);
+      if (!here) return [{ event, meters: Infinity }];
       return coords
         ? [{ event, meters: haversineMeters(here.lat, here.lng, coords.lat, coords.lng) }]
         : [];
     })
-    .sort((a, b) => a.meters - b.meters || a.event.start.localeCompare(b.event.start));
+    .sort((a, b) => byMeters(a, b) || a.event.start.localeCompare(b.event.start));
   return { visits, meetings, nearbyEvents };
 }

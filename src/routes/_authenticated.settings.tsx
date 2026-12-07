@@ -4,7 +4,17 @@ import { RouteError } from "@/components/app/RouteError";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Building2, ShieldCheck, Mail, Check, Plus, Trash2, Send, Activity } from "lucide-react";
+import {
+  Building2,
+  ShieldCheck,
+  Mail,
+  Check,
+  Plus,
+  Trash2,
+  Send,
+  Activity,
+  MapPin,
+} from "lucide-react";
 import { getMyContext } from "@/lib/crm.functions";
 import {
   startGmailConnect,
@@ -20,6 +30,8 @@ import {
 } from "@/lib/email-providers.functions";
 import { useAuth } from "@/lib/auth";
 import { useSendFrom, setSendFrom } from "@/lib/send-from-store";
+import { useHomeBase, setHomeBase } from "@/lib/geo-store";
+import { saveHomeBase } from "@/lib/home-base.functions";
 import { ConnectionsCard } from "@/components/app/ConnectionsCard";
 import { ImportExportCard } from "@/components/app/ImportExportCard";
 import { Button } from "@/components/ui/button";
@@ -141,6 +153,8 @@ function SettingsPage() {
               value={activeInbox?.email ?? user?.email ?? "No inbox connected"}
             />
           </Card>
+
+          <HomeBaseCard />
 
           <ConnectionsCard />
 
@@ -485,6 +499,61 @@ function EmailSendingCard({ orgId }: { orgId: string }) {
           </div>
         </div>
       )}
+    </Card>
+  );
+}
+
+function HomeBaseCard() {
+  const home = useHomeBase();
+  const save = useServerFn(saveHomeBase);
+  const [address, setAddress] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (value: string | null) => {
+    setBusy(true);
+    try {
+      const saved = await save({ data: { address: value } });
+      setHomeBase(saved);
+      setAddress("");
+      toast.success(saved ? `Home base set to ${saved.label}` : "Home base removed.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't save the home base.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card title="Home base" icon={MapPin}>
+      <p className="text-sm text-muted-foreground">
+        Highgrow uses your computer's location for "Near me", nearest stores and day routes. If
+        location is off or unavailable, it measures from this address instead. It stays on this
+        computer; looking it up uses your Google key.
+      </p>
+      {home && <Row label="Current home base" value={home.label} />}
+      <form
+        className="flex flex-col gap-2 sm:flex-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (address.trim()) void submit(address.trim());
+        }}
+      >
+        <Input
+          value={address}
+          onChange={(e) => setAddress(e.target.value)}
+          placeholder="Street address, or city and state"
+          aria-label="Home base address"
+          maxLength={300}
+        />
+        <Button type="submit" disabled={busy || !address.trim()}>
+          {home ? "Change" : "Save"}
+        </Button>
+        {home && (
+          <Button type="button" variant="ghost" disabled={busy} onClick={() => void submit(null)}>
+            Remove
+          </Button>
+        )}
+      </form>
     </Card>
   );
 }

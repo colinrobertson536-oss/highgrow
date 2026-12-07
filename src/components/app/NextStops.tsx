@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getTasks } from "@/lib/tasks.functions";
 import { CANNABIS_EVENTS } from "@/lib/cannabis-events";
-import { FALLBACK_COORDS, requestUserLocation, useEnsureLocation } from "@/lib/geo-store";
+import { locationLabel, requestUserLocation, useEnsureLocation } from "@/lib/geo-store";
 import { nextStops } from "@/lib/next-stops";
 import { formatDistance } from "@/lib/proximity";
 import { formatDateTime } from "@/lib/format";
@@ -36,12 +36,10 @@ export function NextStops({
     refetch,
   } = useQuery({ queryKey: ["tasks"], queryFn: () => fetchTasks() });
   const loc = useEnsureLocation();
-  const here = loc.coords ?? FALLBACK_COORDS;
-  const fallback =
-    !loc.coords || (here.lat === FALLBACK_COORDS.lat && here.lng === FALLBACK_COORDS.lng);
+  const here = loc.coords;
   const { visits, meetings, nearbyEvents } = useMemo(
     () => nextStops(tasks ?? [], CANNABIS_EVENTS, here, new Date()),
-    [tasks, here.lat, here.lng],
+    [tasks, here?.lat, here?.lng],
   );
   const leadById = useMemo(() => new Map(leads.map((lead) => [lead.id, lead])), [leads]);
   const stopName = (title: string, leadId: string | null) => {
@@ -76,11 +74,11 @@ export function NextStops({
           variant="ghost"
           size="sm"
           className="h-auto max-w-full whitespace-normal px-0 text-left text-xs text-muted-foreground"
-          onClick={requestUserLocation}
+          onClick={() => void requestUserLocation()}
           title="Use my current location"
         >
           <LocateFixed className="h-3.5 w-3.5 shrink-0" />
-          {fallback ? "From Highlands Ranch (fallback) · Locate me" : "From your location"}
+          {loc.source === "device" ? locationLabel(loc) : `${locationLabel(loc)} · Locate me`}
         </Button>
       </div>
       {isError ? (
@@ -144,7 +142,7 @@ export function NextStops({
                         asChild
                       >
                         <a
-                          href={`https://www.google.com/maps/dir/?api=1&origin=${here.lat},${here.lng}&destination=${lead.latitude},${lead.longitude}`}
+                          href={`https://www.google.com/maps/dir/?api=1${here ? `&origin=${here.lat},${here.lng}` : ""}&destination=${lead.latitude},${lead.longitude}`}
                           target="_blank"
                           rel="noreferrer"
                           aria-label={`Directions to ${lead.business_name}`}
@@ -223,9 +221,11 @@ export function NextStops({
                     {event.dateConfirmed === false ? " · Dates tentative" : ""}
                   </p>
                 </div>
-                <span className="shrink-0 pt-1 text-xs text-muted-foreground">
-                  {formatDistance(meters)}
-                </span>
+                {Number.isFinite(meters) && (
+                  <span className="shrink-0 pt-1 text-xs text-muted-foreground">
+                    {formatDistance(meters)}
+                  </span>
+                )}
               </div>
             </li>
           ))}

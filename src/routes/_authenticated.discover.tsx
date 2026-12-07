@@ -29,9 +29,9 @@ import { getDiscoverSnapshot, setDiscoverSnapshot } from "@/lib/discover-store";
 import {
   useUserLocation,
   setUserLocation,
-  applyFallbackLocation,
-  FALLBACK_COORDS,
-  FALLBACK_ADDRESS,
+  requestUserLocation,
+  locateMessage,
+  geoSnapshot,
   clearUserLocation,
 } from "@/lib/geo-store";
 import { stateName, suggestNextStates, STATE_NAMES } from "@/lib/us-states";
@@ -251,49 +251,40 @@ function DiscoverPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const useMyLocation = () => {
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-      toast.error("Geolocation isn't supported on this device.");
+  const useMyLocation = async () => {
+    setGeoLoading(true);
+    const result = await requestUserLocation();
+    setGeoLoading(false);
+    const c = geoSnapshot().coords;
+    if (result === "none" || !c) {
+      toast.info(locateMessage(result));
       return;
     }
-    setGeoLoading(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const c = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        setUserLocation({ coords: c });
-        setGeoLoading(false);
-        toast.success("Location found — showing recommendations near you.");
-        // Reverse geocode so the "Where" box reflects the user's state/city.
-        runReverseGeo({ data: { latitude: c.lat, longitude: c.lng } })
-          .then((g) => {
-            if (!g) return;
-            setUserLocation({
-              state: g.state ?? null,
-              stateName: g.state_name ?? null,
-              city: g.city ?? null,
-            });
-            const label = [g.city, g.state].filter(Boolean).join(", ");
-            if (label) setLocation(label);
-          })
-          .catch(() => {});
-        searchM.mutate({ coords: c });
-      },
-      (err) => {
-        setGeoLoading(false);
-        // Location services off — fall back to a known base address so
-        // "Near me" / recommendations still work.
-        applyFallbackLocation();
-        const c = FALLBACK_COORDS;
-        setLocation("Highlands Ranch, CO");
-        toast.info(
-          err.code === err.PERMISSION_DENIED
-            ? `Location off — using ${FALLBACK_ADDRESS} as your base.`
-            : `Couldn't get your location — using ${FALLBACK_ADDRESS} as your base.`,
-        );
-        searchM.mutate({ coords: c });
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+    toast.success(
+      result === "device"
+        ? "Location found. Showing stores near you."
+        : "Location unavailable, so showing stores near your home base.",
     );
+    if (result === "home") {
+      const g = geoSnapshot();
+      const label = [g.city, g.state].filter(Boolean).join(", ");
+      if (label) setLocation(label);
+    } else {
+      // Reverse geocode so the "Where" box shows the user's city and state.
+      runReverseGeo({ data: { latitude: c.lat, longitude: c.lng } })
+        .then((g) => {
+          if (!g) return;
+          setUserLocation({
+            state: g.state ?? null,
+            stateName: g.state_name ?? null,
+            city: g.city ?? null,
+          });
+          const label = [g.city, g.state].filter(Boolean).join(", ");
+          if (label) setLocation(label);
+        })
+        .catch(() => {});
+    }
+    searchM.mutate({ coords: c });
   };
 
   // Search a whole state by name (used by the "expand into" suggestions).
@@ -424,7 +415,7 @@ function DiscoverPage() {
             type="button"
             variant={coords ? "default" : "glass"}
             size="sm"
-            onClick={useMyLocation}
+            onClick={() => void useMyLocation()}
             disabled={geoLoading || searchM.isPending}
           >
             {geoLoading ? (
@@ -457,7 +448,8 @@ function DiscoverPage() {
           <div className="rounded-xl border border-emerald/25 bg-emerald/5 p-3">
             <div className="flex items-center gap-2 text-sm font-medium">
               <MapPin className="h-4 w-4 text-emerald" />
-              You're in {detectedCity ? `${detectedCity}, ` : ""}
+              {geo.source === "home" ? "Your home base is in " : "You're in "}
+              {detectedCity ? `${detectedCity}, ` : ""}
               {stateName(detectedState)}
             </div>
             {nextStates.length > 0 && (

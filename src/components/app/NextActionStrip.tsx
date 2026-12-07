@@ -5,7 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Bell, MessageSquareReply, MapPin, Phone, Mail, Check } from "lucide-react";
 import { logCall, updateLead } from "@/lib/crm.functions";
-import { useUserLocation, FALLBACK_COORDS } from "@/lib/geo-store";
+import { useEnsureLocation } from "@/lib/geo-store";
 import { haversineMeters, formatDistance } from "@/lib/proximity";
 import { isCleanEmail } from "@/lib/email-sanitize";
 
@@ -25,7 +25,7 @@ type L = {
 const CLOSED = new Set(["customer", "closed_lost", "archived", "bounced"]);
 
 export function NextActionStrip({ leads, onOpen }: { leads: L[]; onOpen: (l: any) => void }) {
-  const loc = useUserLocation();
+  const loc = useEnsureLocation();
   const qc = useQueryClient();
   const call = useServerFn(logCall);
   const update = useServerFn(updateLead);
@@ -58,17 +58,19 @@ export function NextActionStrip({ leads, onOpen }: { leads: L[]; onOpen: (l: any
       .sort((a, b) => +new Date(a.next_follow_up!) - +new Date(b.next_follow_up!))
       .slice(0, 5);
     const replies = leads.filter((l) => l.status === "replied").slice(0, 5);
-    const c = loc.coords ?? FALLBACK_COORDS;
-    const nearby = leads
-      .filter(
-        (l) =>
-          (l.status === "new_lead" || l.status === "researching") &&
-          l.latitude != null &&
-          l.longitude != null,
-      )
-      .map((l) => ({ l, d: haversineMeters(c.lat, c.lng, l.latitude!, l.longitude!) }))
-      .sort((a, b) => a.d - b.d)
-      .slice(0, 5);
+    const c = loc.coords;
+    const nearby = !c
+      ? []
+      : leads
+          .filter(
+            (l) =>
+              (l.status === "new_lead" || l.status === "researching") &&
+              l.latitude != null &&
+              l.longitude != null,
+          )
+          .map((l) => ({ l, d: haversineMeters(c.lat, c.lng, l.latitude!, l.longitude!) }))
+          .sort((a, b) => a.d - b.d)
+          .slice(0, 5);
     return { due, replies, nearby };
   }, [leads, loc.coords]);
 
@@ -154,7 +156,11 @@ export function NextActionStrip({ leads, onOpen }: { leads: L[]; onOpen: (l: any
           title={`Nearest uncontacted${loc.city ? ` · ${loc.city}` : ""}`}
           icon={MapPin}
           count={nearby.length}
-          empty="No uncontacted stores with a location."
+          empty={
+            loc.coords
+              ? "No uncontacted stores with a location."
+              : "Turn on location, or add a home base in Settings."
+          }
         >
           {nearby.map(({ l, d }) => (
             <Row

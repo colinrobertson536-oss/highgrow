@@ -19,9 +19,9 @@ import { scheduleDayRoute, createTask } from "@/lib/tasks.functions";
 import { visitBrief } from "@/lib/field-ai.functions";
 import {
   useUserLocation,
-  setUserLocation,
-  applyFallbackLocation,
-  FALLBACK_COORDS,
+  requestUserLocation,
+  locateMessage,
+  locationLabel,
 } from "@/lib/geo-store";
 import { haversineMeters, formatDistance } from "@/lib/proximity";
 import { generateCallScript } from "@/lib/call-script";
@@ -71,30 +71,14 @@ export function DayRoutePanel({ leads, onClose }: { leads: L[]; onClose: () => v
   const { user } = useAuth();
   const loc = useUserLocation();
   const [locating, setLocating] = useState(false);
-  const start = loc.coords ?? FALLBACK_COORDS;
-  const usingFallback = !loc.coords;
+  const start = loc.coords;
 
   const requestLocation = () => {
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-      applyFallbackLocation();
-      return;
-    }
     setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLocating(false);
-        setUserLocation({
-          coords: { lat: pos.coords.latitude, lng: pos.coords.longitude },
-          city: null,
-        });
-      },
-      () => {
-        setLocating(false);
-        applyFallbackLocation();
-        toast.info("Couldn't get your location — using Highlands Ranch.");
-      },
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 5 * 60 * 1000 },
-    );
+    void requestUserLocation().then((r) => {
+      setLocating(false);
+      if (r !== "device") toast.info(locateMessage(r));
+    });
   };
 
   // Ask for the real location as soon as the panel opens, if we don't have one.
@@ -201,6 +185,7 @@ export function DayRoutePanel({ leads, onClose }: { leads: L[]; onClose: () => v
   });
 
   const route = useMemo(() => {
+    if (!start) return [];
     const pool = leads
       .filter((l) => l.status === "new_lead" || l.status === "researching")
       .map((l) => ({ l, d: haversineMeters(start.lat, start.lng, l.latitude, l.longitude) }))
@@ -208,11 +193,11 @@ export function DayRoutePanel({ leads, onClose }: { leads: L[]; onClose: () => v
       .slice(0, count)
       .map((x) => x.l);
     return orderRoute(start, pool);
-  }, [leads, start.lat, start.lng, count]);
+  }, [leads, start?.lat, start?.lng, count]);
 
   useEffect(() => {
     setScheduled(false);
-  }, [count, start.lat, start.lng]);
+  }, [count, start?.lat, start?.lng]);
 
   const total = route.reduce((n, r) => n + r.leg, 0);
   const dest = (l: L) =>
@@ -220,17 +205,18 @@ export function DayRoutePanel({ leads, onClose }: { leads: L[]; onClose: () => v
       l.address ? `${l.address}, ${l.city ?? ""} ${l.state ?? ""}` : `${l.latitude},${l.longitude}`,
     );
   // Google Maps allows up to 9 waypoints in a shared directions link.
-  const fullLink = route.length
-    ? `https://www.google.com/maps/dir/?api=1&origin=${start.lat},${start.lng}&destination=${dest(route[route.length - 1].l)}&travelmode=driving${
-        route.length > 1
-          ? `&waypoints=${route
-              .slice(0, -1)
-              .slice(0, 9)
-              .map((r) => dest(r.l))
-              .join("%7C")}`
-          : ""
-      }`
-    : "";
+  const fullLink =
+    start && route.length
+      ? `https://www.google.com/maps/dir/?api=1&origin=${start.lat},${start.lng}&destination=${dest(route[route.length - 1].l)}&travelmode=driving${
+          route.length > 1
+            ? `&waypoints=${route
+                .slice(0, -1)
+                .slice(0, 9)
+                .map((r) => dest(r.l))
+                .join("%7C")}`
+            : ""
+        }`
+      : "";
 
   return (
     <div className="absolute right-3 top-3 bottom-3 z-20 flex w-[360px] max-w-[calc(100%-1.5rem)] flex-col rounded-2xl border border-border bg-card shadow-card">
@@ -263,8 +249,8 @@ export function DayRoutePanel({ leads, onClose }: { leads: L[]; onClose: () => v
             <LocateFixed className={`h-3.5 w-3.5 ${locating ? "animate-pulse" : ""}`} />
           </button>
           <span className="truncate">
-            From {loc.city ?? (usingFallback ? "Highlands Ranch (fallback)" : "your location")} · ~
-            {formatDistance(total)} straight-line
+            {locationLabel(loc)}
+            {start ? ` · ~${formatDistance(total)} straight-line` : ""}
           </span>
         </span>
         {fullLink && (
@@ -298,7 +284,9 @@ export function DayRoutePanel({ leads, onClose }: { leads: L[]; onClose: () => v
       <ol className="flex-1 space-y-2 overflow-y-auto px-3 pb-3">
         {route.length === 0 && (
           <p className="py-8 text-center text-sm text-muted-foreground">
-            No uncontacted stores with a location.
+            {start
+              ? "No uncontacted stores with a location."
+              : "Turn on location, or add a home base in Settings, to plan a route."}
           </p>
         )}
         {route.map(({ l, leg }, i) => {

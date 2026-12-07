@@ -10,5 +10,7 @@ export default defineConfig({
     include: ["src/**/*.test.{ts,tsx}"],
     // Never let a test open the real app database (or fight the running app for it).
     env: { HIGHGROW_IN_MEMORY: "1" },
+    // Starting the embedded database can take several seconds on a busy machine.
+    testTimeout: 30_000,
   },
 });

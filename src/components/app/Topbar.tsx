@@ -83,14 +83,18 @@ export function Topbar({ onOpenSearch }: { onOpenSearch: () => void }) {
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button className="inline-flex items-center gap-2 rounded-lg border border-destructive/70 px-3 py-1.5 text-sm font-semibold text-destructive outline-none ring-ring transition-colors hover:bg-destructive/10 focus-visible:ring-2">
-            Admin
+          <button
+            className="inline-flex max-w-[220px] items-center gap-2 rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-muted-foreground outline-none ring-ring transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2"
+            title="Sending inbox"
+          >
+            <Mail className="h-4 w-4 shrink-0" />
+            <span className="hidden truncate md:inline">{activeInbox?.email ?? "No inbox"}</span>
           </button>
         </DropdownMenuTrigger>
 
         <DropdownMenuContent align="end" className="w-64">
           <DropdownMenuLabel>
-            <div className="truncate font-medium">Admin</div>
+            <div className="truncate font-medium">Sending inbox</div>
             <div className="mt-0.5 flex items-center gap-1.5 text-xs font-normal text-muted-foreground">
               <Mail className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">{activeInbox?.email ?? "No sending inbox connected"}</span>
