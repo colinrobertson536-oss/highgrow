@@ -193,9 +193,23 @@ export async function checkForUpdates({ manual = false } = {}) {
   }
 }
 
+/** Remove downloads left by earlier updates (the app is already replaced). */
+function cleanOldDownloads() {
+  try {
+    for (const name of fs.readdirSync(os.tmpdir())) {
+      if (name.startsWith("highgrow-update-")) {
+        fs.rmSync(path.join(os.tmpdir(), name), { recursive: true, force: true });
+      }
+    }
+  } catch {
+    /* nothing to clean, or not allowed: harmless */
+  }
+}
+
 /** Check soon after launch and every few hours, in the packaged app only. */
 export function startUpdateChecks() {
   if (!app.isPackaged && !process.env.HIGHGROW_UPDATE_TEST) return;
+  cleanOldDownloads();
   setTimeout(() => void checkForUpdates(), 15_000);
   setInterval(() => void checkForUpdates(), CHECK_EVERY_MS).unref();
 }
