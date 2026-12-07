@@ -10,6 +10,7 @@ An open-source desktop CRM for the cannabis industry. It's a clean public fork o
 
 - **Desktop shell:** `electron/main.mjs` starts the built server (`.output/server`) inside Electron on 127.0.0.1:47820 (any free port if that's taken; a fixed port keeps localStorage between launches). It grants only geolocation, only to the app's own pages; the Mac build's Info.plist explains location use; data goes to Electron's userData folder. Quitting closes the database through `globalThis.__highgrowCloseDb`.
 - **Roadmap:** `docs/PLAN.md`, Phases 0–6. Phases 0–2 and 5 are done; Phase 3 builds run on GitHub Actions (`.github/workflows/build.yml`: Windows .exe + Mac .dmg/.zip for Apple Silicon and Intel on every push to main, attached to a Release on `v*` tags). README has install steps and screenshots (`docs/screenshots/`, taken from the sample-data workspace, not real leads). The Windows installer hasn't been tried on a real PC yet.
+- **Updates:** `electron/updater.mjs` checks GitHub's latest release (15 s after launch, every 6 h, Help → Check for Updates). Windows runs the new `Highgrow-Setup-*.exe` silently; Mac downloads the `-mac-<arch>.zip`, swaps the `.app` after quitting and reopens it (no signing needed; falls back to the release page if the app can't be replaced, e.g. run from the disk image). Asset names come from `artifactName` in package.json: keep them in step with `pickAsset` in `electron/update-utils.mjs`. To ship an update: bump `version` in package.json, push, then push a `v<version>` tag. `HIGHGROW_FAKE_VERSION=0.0.1` makes a build think it's old, for testing.
 - **Product rules to keep while porting:** `AGENTS.md`. These are send safety, AI draft reuse and evidence rules. Where they mention orgs, workspaces or RLS, translate them to single-user behavior.
 - **Database:** embedded Postgres (PGlite) in `src/server/db/`. `supabase/migrations/*.sql` is still the live schema: add new migrations there (they run in filename order on next launch). Code keeps using the Supabase-style client (`supabase`, `supabaseAdmin`, `context.supabase`); it's a local stand-in (`src/integrations/local-db/client.ts`). If a query uses a builder method the stand-in lacks, add it there and cover it in `src/server/db/local-db.test.ts`.
 - **Data folder:** `HIGHGROW_DATA_DIR` or the OS default (see `dataDir()`); `npm run dev` should use `HIGHGROW_DATA_DIR=.data`.
@@ -25,7 +26,7 @@ An open-source desktop CRM for the cannabis industry. It's a clean public fork o
 
 ## Rules
 
-- Keep the tests passing (225 now) and the type check clean before each commit.
+- Keep the tests passing (227 now) and the type check clean before each commit.
 - If the project folder's path contains a colon (Finder shows it as `/`), vitest can't load test files; run tests from a copy at a path without one.
 - Windows and Mac both matter. Use `path.join` instead of hard-coded `/` paths. Avoid native modules where possible (PGlite was chosen for that); any that are added need prebuilt binaries for Windows, macOS arm64 and macOS x64. The Mac app can be built locally with `npm run dist:mac` (unsigned `.dmg`/`.zip` in `release/`; `electron-builder --mac dir --arm64` for a quick local `.app`); Windows installers need a Windows machine or GitHub Actions.
 - Never commit `.env`, API keys or `*.db` files.

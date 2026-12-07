@@ -22,6 +22,8 @@ Download the latest version from the [Releases page](https://github.com/colinrob
 2. Run it. If Windows shows "Windows protected your PC", click **More info → Run anyway** (the installer isn't signed yet).
 3. Pick where to install it. You'll get a Start menu and desktop shortcut.
 
+**Updates:** Highgrow checks for new versions on its own (and from **Help → Check for Updates**). Click **Update now** and it downloads the new version, restarts and keeps your data. On a Mac this works once Highgrow is in your Applications folder.
+
 Your data stays in your user folder (Mac `~/Library/Application Support/Highgrow`, Windows `%APPDATA%\Highgrow`), so updating or reinstalling keeps it. **Help → Open Data Folder** shows where it is.
 
 **First steps:** open **Settings**, add your keys under Connections (see the table below), connect a Gmail inbox, and set a home base address so distance features work even when location is off.

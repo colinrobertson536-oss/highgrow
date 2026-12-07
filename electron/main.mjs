@@ -9,6 +9,7 @@ import net from "node:net";
 import path from "node:path";
 import fs from "node:fs";
 import { pathToFileURL, fileURLToPath } from "node:url";
+import { checkForUpdates, startUpdateChecks } from "./updater.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 app.setName("Highgrow");
@@ -157,6 +158,10 @@ function buildMenu() {
           click: () => shell.openPath(process.env.HIGHGROW_DATA_DIR ?? app.getPath("userData")),
         },
         {
+          label: "Check for Updates…",
+          click: () => void checkForUpdates({ manual: true }),
+        },
+        {
           label: "Highgrow on GitHub",
           click: () => shell.openExternal("https://github.com/colinrobertson536-oss/highgrow"),
         },
@@ -188,6 +193,7 @@ if (!app.requestSingleInstanceLock()) {
     }
     allowLocation();
     createWindow();
+    startUpdateChecks();
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });

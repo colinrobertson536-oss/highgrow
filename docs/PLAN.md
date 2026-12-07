@@ -40,7 +40,7 @@ _Written 2026-12-04. The source was the private Lovable repo; this repo is its c
 6. **Development continues on Windows** after Phase 0. Commands in the README must work in PowerShell, and any native module must have Windows prebuilds.
 7. **Database: PGlite, not SQLite** (decided in Phase 1). PGlite is real Postgres compiled to WebAssembly, so the original 20 migrations, arrays, JSON columns and triggers run unchanged, and there are no native modules to build per platform.
 
-**Status (2026-12-06):** Phases 0–2 done. Phase 3: Mac (Apple Silicon and Intel) and Windows x64 installers build on GitHub Actions and are published to Releases on `v*` tags (Windows not yet tried on a real PC; unsigned). Phase 4 done: Gmail via your own OAuth client, outreach through Gmail with the send guard when no Mailgun/Resend is set up, mailto unsubscribe honored by reply sync. Phase 5 import/export done. 225 tests pass.
+**Status (2026-12-06):** Phases 0–2 done. Phase 3: Mac (Apple Silicon and Intel) and Windows x64 installers build on GitHub Actions and are published to Releases on `v*` tags (Windows not yet tried on a real PC; unsigned). Phase 4 done: Gmail via your own OAuth client, outreach through Gmail with the send guard when no Mailgun/Resend is set up, mailto unsubscribe honored by reply sync. Phase 5 import/export done. 227 tests pass. The app updates itself from GitHub Releases.
 
 ---
 
