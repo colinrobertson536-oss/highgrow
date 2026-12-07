@@ -251,7 +251,7 @@ function DiscoverPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const useMyLocation = async () => {
+  const locateAndSearch = async () => {
     setGeoLoading(true);
     const result = await requestUserLocation();
     setGeoLoading(false);
@@ -415,7 +415,7 @@ function DiscoverPage() {
             type="button"
             variant={coords ? "default" : "glass"}
             size="sm"
-            onClick={() => void useMyLocation()}
+            onClick={() => void locateAndSearch()}
             disabled={geoLoading || searchM.isPending}
           >
             {geoLoading ? (
