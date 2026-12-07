@@ -1,4 +1,5 @@
 /// <reference types="google.maps" />
+import { isCreator } from "@/lib/crm-constants";
 import { createFileRoute } from "@tanstack/react-router";
 import { RouteError } from "@/components/app/RouteError";
 import { useServerFn } from "@tanstack/react-start";
@@ -168,7 +169,11 @@ function MapPage() {
       ),
     [leads],
   );
-  const missing = leads.length - withCoords.length;
+  // Creators are social accounts with no address, so they're never plotted.
+  const stores = leads.filter((l) => !isCreator(l));
+  const missing = stores.filter(
+    (l) => typeof l.latitude !== "number" || typeof l.longitude !== "number",
+  ).length;
 
   // Init map once.
   useEffect(() => {
@@ -334,11 +339,10 @@ function MapPage() {
         <div>
           <h1 className="text-lg font-semibold">Lead Map</h1>
           <p className="text-xs text-muted-foreground">
-            United States, Canada &amp; Mexico —{" "}
             {isLoading
-              ? "loading leads…"
-              : `${withCoords.length.toLocaleString()} of ${leads.length.toLocaleString()} plotted`}
-            {missing > 0 && !isLoading ? ` (${missing.toLocaleString()} missing coordinates)` : ""}
+              ? "Loading leads…"
+              : `${withCoords.length.toLocaleString()} of ${stores.length.toLocaleString()} stores on the map`}
+            {missing > 0 && !isLoading ? ` · ${missing.toLocaleString()} without an address` : ""}
           </p>
         </div>
         <button

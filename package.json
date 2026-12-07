@@ -103,7 +103,7 @@
     "vite": "^8.0.16",
     "vitest": "^5.0.1"
   },
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Open-source desktop CRM for the cannabis industry",
   "license": "MIT",
   "main": "electron/main.mjs",

@@ -104,3 +104,30 @@ export const TAG_SUGGESTIONS: string[] = [
   "Glass",
   "Trade Show",
 ];
+
+/** Creators (social accounts) are kept as leads tagged "creator". */
+export function isCreator(l: { tags?: string[] | null; source?: string | null }): boolean {
+  return l.source === "social" || (l.tags ?? []).includes("creator");
+}
+
+const CREATOR_PLATFORMS: Record<string, string> = {
+  instagram: "Instagram",
+  tiktok: "TikTok",
+  youtube: "YouTube",
+  twitter: "X",
+  x: "X",
+  facebook: "Facebook",
+};
+
+/** "Dispensary", "Smoke Shop"…, or "Creator · TikTok" for creators. */
+export function leadTypeLabel(l: {
+  business_type: string;
+  tags?: string[] | null;
+  source?: string | null;
+}): string {
+  if (isCreator(l)) {
+    const platform = (l.tags ?? []).map((t) => CREATOR_PLATFORMS[t]).find(Boolean);
+    return platform ? `Creator · ${platform}` : "Creator";
+  }
+  return BUSINESS_TYPE_LABEL[l.business_type as BusinessType] ?? "Other";
+}

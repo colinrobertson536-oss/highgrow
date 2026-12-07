@@ -42,6 +42,7 @@ import {
   type BusinessType,
   type LeadStatus,
   type LeadPriority,
+  leadTypeLabel,
 } from "@/lib/crm-constants";
 import { formatCurrency, relativeDate } from "@/lib/format";
 import { proximityPriority } from "@/lib/proximity";
@@ -697,7 +698,7 @@ function LeadsList() {
                       <div className="min-w-0">
                         <div className="truncate text-sm font-semibold">{l.business_name}</div>
                         <div className="mt-0.5 text-xs text-muted-foreground">
-                          {BUSINESS_TYPE_LABEL[l.business_type as BusinessType]}
+                          {leadTypeLabel(l)}
                           {(l.city || l.state) &&
                             ` · ${[l.city, l.state].filter(Boolean).join(", ")}`}
                           {myCoords && distanceById.has(l.id) && (
@@ -833,7 +834,7 @@ function LeadsList() {
                       </button>
                     </td>
                     <td className="hidden truncate px-3 py-3 text-muted-foreground lg:table-cell">
-                      {BUSINESS_TYPE_LABEL[l.business_type as BusinessType]}
+                      {leadTypeLabel(l)}
                     </td>
                     <td className="hidden px-3 py-3 xl:table-cell">
                       <div className="space-y-0.5 text-xs text-muted-foreground">
@@ -881,7 +882,11 @@ function LeadsList() {
                     </td>
 
                     <td className="px-3 py-3 text-right font-medium">
-                      {formatCurrency(Number(l.estimated_revenue ?? 0), true)}
+                      {Number(l.estimated_revenue ?? 0) > 0 ? (
+                        formatCurrency(Number(l.estimated_revenue), true)
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
                     </td>
                     <td className="hidden px-3 py-3 text-xs text-muted-foreground xl:table-cell">
                       {relativeDate(l.next_follow_up)}

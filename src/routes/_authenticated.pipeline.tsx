@@ -13,6 +13,7 @@ import {
   BUSINESS_TYPE_LABEL,
   type BusinessType,
   type LeadStatus,
+  leadTypeLabel,
 } from "@/lib/crm-constants";
 import { formatCurrency } from "@/lib/format";
 import { ConversationQuickView } from "@/components/app/ConversationQuickView";
@@ -183,9 +184,11 @@ function PipelinePage() {
                       {allItems.length}
                     </span>
                   </div>
-                  <span className="text-xs text-muted-foreground">
-                    {formatCurrency(total, true)}
-                  </span>
+                  {total > 0 && (
+                    <span className="text-xs text-muted-foreground">
+                      {formatCurrency(total, true)}
+                    </span>
+                  )}
                 </div>
 
                 <div className="max-h-[58vh] flex-1 space-y-2 overflow-y-auto p-2">
@@ -219,9 +222,7 @@ function PipelinePage() {
                             {lead.business_name}
                           </button>
 
-                          <div className="text-xs text-muted-foreground">
-                            {BUSINESS_TYPE_LABEL[lead.business_type as BusinessType]}
-                          </div>
+                          <div className="text-xs text-muted-foreground">{leadTypeLabel(lead)}</div>
                         </div>
                         <GripVertical className="h-4 w-4 shrink-0 text-muted-foreground/40 opacity-0 transition-opacity group-hover:opacity-100" />
                       </div>
