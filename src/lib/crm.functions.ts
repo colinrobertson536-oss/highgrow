@@ -87,10 +87,10 @@ export const getLeads = createServerFn({ method: "GET" })
       Array.from({ length: pages }, (_, i) =>
         supabase
           .from("leads")
-          // Lists skip heavy/detail-only columns (custom_fields, products_sold,
+          // Lists skip detail-only columns (products_sold,
           // google_place_id, email_scanned_at); the lead detail page loads them.
           .select(
-            "id,org_id,created_by,business_name,business_type,owner_name,buyer_name,manager_name,email,phone,website,instagram,facebook,linkedin,address,city,state,zip,license_number,tags,priority,status,estimated_revenue,notes,logo_url,last_contact_at,next_follow_up,deleted_at,created_at,updated_at,is_demo,source,rating,review_count,latitude,longitude",
+            "id,org_id,created_by,business_name,business_type,owner_name,buyer_name,manager_name,email,phone,website,instagram,facebook,linkedin,address,city,state,zip,license_number,tags,priority,status,estimated_revenue,notes,logo_url,last_contact_at,next_follow_up,deleted_at,created_at,updated_at,is_demo,source,rating,review_count,latitude,longitude,custom_fields",
           )
           .is("deleted_at", null)
           .order("updated_at", { ascending: false })
@@ -186,6 +186,7 @@ export const getDashboardData = createServerFn({ method: "GET" })
           "id, status, priority, business_type, estimated_revenue, next_follow_up, last_contact_at, created_at",
         )
         .is("deleted_at", null)
+        .eq("is_demo", false)
         .order("created_at", { ascending: false })
         .range(fromIdx, fromIdx + PAGE - 1);
       if (batchErr) throw new Error(batchErr.message);
@@ -197,6 +198,7 @@ export const getDashboardData = createServerFn({ method: "GET" })
       supabase
         .from("tasks")
         .select("id, title, status, due_date, lead_id, task_type, priority")
+        .eq("is_demo", false)
         .neq("status", "cancelled"),
       supabase
         .from("activity_logs")
@@ -204,7 +206,8 @@ export const getDashboardData = createServerFn({ method: "GET" })
         .order("created_at", { ascending: false })
         .limit(12),
     ]);
-    const tasks = taskRows ?? [];
+    const liveLeadIds = new Set(leads.map((lead) => lead.id));
+    const tasks = (taskRows ?? []).filter((task) => !task.lead_id || liveLeadIds.has(task.lead_id));
 
     const total = leads.length;
     const newLeads = leads.filter((l) => l.status === "new_lead").length;
@@ -315,7 +318,9 @@ export const getDashboardData = createServerFn({ method: "GET" })
       tasksDueToday,
       overdueTasks,
       upcomingTasks: upcomingTasks.slice(0, 8),
-      recentActivity: activityRows ?? [],
+      recentActivity: (activityRows ?? []).filter(
+        (row) => !row.lead_id || liveLeadIds.has(row.lead_id),
+      ),
     };
   });
 
@@ -687,14 +692,23 @@ export const importLeads = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const { org_id, rows } = data;
 
-    const { data: existing } = await supabase
-      .from("leads")
-      .select("business_name, email, phone")
-      .is("deleted_at", null);
+    const existing: { business_name: string; email: string | null; phone: string | null }[] = [];
+    const pageSize = 1000;
+    for (let offset = 0; ; offset += pageSize) {
+      const { data: page, error } = await supabase
+        .from("leads")
+        .select("business_name, email, phone")
+        .eq("org_id", org_id)
+        .is("deleted_at", null)
+        .order("id", { ascending: true })
+        .range(offset, offset + pageSize - 1);
+      if (error || !page)
+        throw new Error("Could not check for duplicate leads. Nothing was imported.");
+      existing.push(...page);
+      if (page.length < pageSize) break;
+    }
 
-    const seenName = new Set(
-      (existing ?? []).map((l) => (l.business_name ?? "").toLowerCase().trim()),
-    );
+    const seenName = new Set(existing.map((l) => (l.business_name ?? "").toLowerCase().trim()));
     const seenEmail = new Set(
       (existing ?? []).map((l) => (l.email ?? "").toLowerCase().trim()).filter(Boolean),
     );

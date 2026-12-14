@@ -116,3 +116,52 @@ test("an affiliate can be added, given terms and removed", async ({ page }) => {
   await row.getByRole("button", { name: "Remove Playwright Affiliate" }).click();
   await expect(row).toHaveCount(0);
 });
+
+test("V2 ranks live shops and counts only buyer-confirmed next steps", async ({ page }) => {
+  const goal = page.getByRole("region", { name: "V2 prelaunch hot leads" });
+  await page.goto("/dashboard");
+  await expect(goal.getByText("0 / 100")).toBeVisible();
+
+  await page.goto("/leads");
+  await expect(page.getByRole("button", { name: "Import CSV" })).toBeEnabled();
+  await page.locator('input[type="file"][accept=".csv,text/csv"]').setInputFiles({
+    name: "v2-smoke-shop.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "business_name,business_type,email,website,tags\n" +
+        "V2 Test Smoke Shop,smoke_shop,v2-counter@example.invalid,https://test.invalid,retailer-site\n" +
+        "V2 License Only,smoke_shop,,https://test.invalid,license-only\n" +
+        "V2 Creator,other,,https://creator.invalid,creator",
+    ),
+  });
+  await expect(page.getByText("3 imported")).toBeVisible();
+  await page.goto("/dashboard");
+  const queue = page.getByRole("region", { name: "Your next five" });
+  await expect(queue.getByRole("link", { name: "V2 Test Smoke Shop" })).toBeVisible();
+  await expect(queue.getByRole("link", { name: "V2 License Only" })).toHaveCount(0);
+  await expect(queue.getByText("Highland Provisions")).toHaveCount(0);
+  await queue.getByRole("tab", { name: "Needs verification" }).click();
+  await expect(queue.getByRole("link", { name: "V2 License Only" })).toBeVisible();
+  await queue.getByRole("tab", { name: "Creators" }).click();
+  await expect(queue.getByRole("link", { name: "V2 Creator" })).toBeVisible();
+  await page.goto("/leads");
+  await page.getByPlaceholder("Search name, email, license, tags…").fill("V2 Test Smoke Shop");
+  await page.getByRole("button", { name: /^V2 Test Smoke Shop/ }).click();
+  await page.getByRole("link", { name: /Open full page/ }).click();
+  await page.getByRole("button", { name: "Confirm next step" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "Save confirmation" })).toBeDisabled();
+  await dialog.getByLabel("Who agreed?").fill("Sample Buyer");
+  await dialog.getByLabel("Buying organization or creator name").fill("V2 Test Buying Group");
+  await dialog.getByLabel("Agreed next step").fill("Preview Friday");
+  await dialog.getByLabel("How did they confirm?").fill("Buyer asked to see a preview on Friday.");
+  await dialog.getByLabel("They confirmed interest").check();
+  await dialog.getByRole("button", { name: "Save confirmation" }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(page.getByText("Preview Friday", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Preview Friday", { exact: true })).toBeVisible();
+  await page.goto("/dashboard");
+  await expect(goal.getByText("1 / 100")).toBeVisible();
+  await expect(goal.getByText("Smoke shops", { exact: true })).toBeVisible();
+});

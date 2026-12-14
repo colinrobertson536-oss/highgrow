@@ -47,6 +47,8 @@ import { LeadQuickView } from "@/components/app/LeadQuickView";
 import { NextActionStrip } from "@/components/app/NextActionStrip";
 import { HotLeadBanner } from "@/components/app/HotLeadBanner";
 import { NextStops } from "@/components/app/NextStops";
+import { V2HotLeadProgress } from "@/components/app/V2HotLeadProgress";
+import { V2ReviewQueue } from "@/components/app/V2ReviewQueue";
 import { useMemo, useState } from "react";
 import { Building2 } from "lucide-react";
 import { ACTIVITY_LABEL } from "@/lib/activity";
@@ -95,16 +97,13 @@ function DashboardPage() {
     queryKey: ["dashboard"],
     queryFn: () => fetchDashboard(),
   });
-  const { data: leads } = useQuery({
+  const { data: leads, isError: leadsFailed } = useQuery({
     queryKey: ["leads"],
     queryFn: () => fetchLeads(),
   });
   const [quickLead, setQuickLead] = useState<NonNullable<typeof leads>[number] | null>(null);
-  const interested = (leads ?? []).filter(
-    (l) => l.status === "interested" || l.status === "replied",
-  );
-
-  const allLeads = useMemo(() => leads ?? [], [leads]);
+  const allLeads = useMemo(() => (leads ?? []).filter((lead) => lead.is_demo === false), [leads]);
+  const interested = allLeads.filter((l) => l.status === "interested" || l.status === "replied");
   const fetchContext = useServerFn(getMyContext);
   const { data: myCtx } = useQuery({ queryKey: ["my-context"], queryFn: () => fetchContext() });
   const orgId = myCtx?.currentOrgId ?? null;
@@ -166,6 +165,8 @@ function DashboardPage() {
       ) : (
         <>
           <HotLeadBanner leads={allLeads} onOpen={setQuickLead} />
+          <V2HotLeadProgress leads={leads} failed={leadsFailed} />
+          <V2ReviewQueue leads={leadsFailed ? undefined : leads} />
           <NextActionStrip leads={allLeads} onOpen={setQuickLead} />
 
           <div className="grid gap-6 lg:grid-cols-3">

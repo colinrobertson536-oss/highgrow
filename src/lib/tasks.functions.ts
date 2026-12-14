@@ -143,6 +143,7 @@ export const generateAgenda = createServerFn({ method: "POST" })
         .from("leads")
         .select("id, business_name, status, next_follow_up")
         .is("deleted_at", null)
+        .eq("is_demo", false)
         .not("status", "in", "(customer,closed_lost,archived)"),
       supabase.from("tasks").select("lead_id").eq("status", "open"),
     ]);

@@ -13,12 +13,13 @@
 import { app, dialog, shell, BrowserWindow } from "electron";
 import { spawn, execFile } from "node:child_process";
 import fs from "node:fs";
+import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { promisify } from "node:util";
-import { compareVersions, pickAsset } from "./update-utils.mjs";
+import { compareVersions, pickAsset, verifiedReleaseAsset } from "./update-utils.mjs";
 
 const REPO = "colinrobertson536-oss/highgrow";
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
@@ -45,6 +46,9 @@ function window() {
 }
 
 async function download(asset, dest) {
+  const expected = verifiedReleaseAsset(asset, REPO);
+  if (!expected) throw new Error("This update has no trusted SHA-256 checksum.");
+  const hash = createHash("sha256");
   const res = await fetch(asset.browser_download_url, {
     headers: { "User-Agent": "Highgrow-Updater" },
   });
@@ -55,6 +59,7 @@ async function download(asset, dest) {
   const body = Readable.fromWeb(res.body);
   body.on("data", (chunk) => {
     got += chunk.length;
+    hash.update(chunk);
     if (total && win && !win.isDestroyed()) win.setProgressBar(got / total);
   });
   try {
@@ -65,6 +70,7 @@ async function download(asset, dest) {
   if (asset.size && fs.statSync(dest).size !== asset.size) {
     throw new Error("The download was incomplete. Try again later.");
   }
+  if (hash.digest("hex") !== expected) throw new Error("The update checksum did not match.");
 }
 
 /** The .app bundle this copy runs from, or null if it can't be replaced. */
@@ -81,7 +87,7 @@ function replaceableMacBundle() {
   return bundle;
 }
 
-async function installMac(asset, release) {
+async function installMac(asset) {
   const bundle = replaceableMacBundle();
   if (!bundle) {
     await dialog.showMessageBox({
@@ -90,7 +96,7 @@ async function installMac(asset, release) {
       detail:
         "Move Highgrow into your Applications folder so it can update itself. For now, the download page will open so you can install the new version by hand.",
     });
-    await shell.openExternal(release.html_url);
+    await shell.openExternal("https://github.com/" + REPO + "/releases");
     return;
   }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "highgrow-update-"));
@@ -158,7 +164,8 @@ export async function checkForUpdates({ manual = false } = {}) {
       return;
     }
     if (!manual && dismissedVersion === latest) return;
-    const asset = pickAsset(release.assets ?? []);
+    const candidate = pickAsset(release.assets ?? []);
+    const asset = candidate && verifiedReleaseAsset(candidate, REPO) ? candidate : null;
     const { response } = await dialog.showMessageBox({
       type: "info",
       buttons: asset ? ["Update now", "Later"] : ["Open download page", "Later"],
@@ -176,12 +183,12 @@ export async function checkForUpdates({ manual = false } = {}) {
       return;
     }
     if (!asset) {
-      await shell.openExternal(release.html_url);
+      await shell.openExternal("https://github.com/" + REPO + "/releases");
       return;
     }
     if (process.platform === "win32") await installWindows(asset);
-    else if (process.platform === "darwin") await installMac(asset, release);
-    else await shell.openExternal(release.html_url);
+    else if (process.platform === "darwin") await installMac(asset);
+    else await shell.openExternal("https://github.com/" + REPO + "/releases");
   } catch (e) {
     if (manual) {
       dialog.showErrorBox("Couldn't check for updates", e instanceof Error ? e.message : String(e));

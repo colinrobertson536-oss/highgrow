@@ -35,6 +35,7 @@ import { sendGmail } from "@/lib/gmail.functions";
 import { useSendFrom } from "@/lib/send-from-store";
 import { generateDrafts } from "@/lib/email-drafts";
 import { TagInput } from "@/components/app/TagInput";
+import { V2ConfirmationEditor } from "@/components/app/V2ConfirmationEditor";
 import { ACTIVITY_LABEL } from "@/lib/activity";
 import {
   BUSINESS_TYPE_LABEL,
@@ -282,6 +283,8 @@ function LeadDetailPage() {
                 <TagsEditor leadId={leadId} tags={lead.tags ?? []} />
               </div>
             </div>
+
+            <V2ConfirmationEditor key={lead.id} lead={lead} />
 
             {lead.notes && (
               <p className="mt-4 whitespace-pre-wrap border-t border-border pt-4 text-sm text-muted-foreground">

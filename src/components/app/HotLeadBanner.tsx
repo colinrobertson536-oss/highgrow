@@ -49,8 +49,8 @@ export function HotLeadBanner({ leads, onOpen }: { leads: L[]; onOpen: (l: any) 
     <div className="rounded-2xl border border-gold/40 bg-gold/10 p-4">
       <div className="mb-2 flex items-center gap-2">
         <Flame className="h-4 w-4 text-gold" />
-        <h3 className="font-display text-sm font-semibold">Hot leads — answer fast</h3>
-        <span className="text-xs text-muted-foreground">Warmed up in the last 48 hours</span>
+        <h3 className="font-display text-sm font-semibold">Recent conversations</h3>
+        <span className="text-xs text-muted-foreground">Updated in the last 48 hours</span>
       </div>
       <ul className="space-y-1.5">
         {hot.map((l) => (

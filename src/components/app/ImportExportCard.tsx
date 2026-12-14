@@ -91,7 +91,8 @@ export function ImportExportCard() {
       </div>
       <p className="text-sm text-muted-foreground">
         Everything is stored on this computer. Export a backup file any time, or import one to move
-        your CRM here from another computer or from the hosted Highgrow app.
+        your CRM here from another computer or from the hosted Highgrow app. The export includes CRM
+        records, not attachment files or Gmail credentials.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button size="sm" variant="outline" onClick={onExport} disabled={busy !== null}>

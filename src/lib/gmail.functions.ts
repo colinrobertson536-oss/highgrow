@@ -115,82 +115,90 @@ export const sendGmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => sendSchema.parse(data))
   .handler(async ({ context, data }) => {
-    const gmailAuth = GMAIL_LOCAL_AUTH;
-    const keys = await gmailKeys();
-    if (!gmailAuth || keys.length === 0) {
-      throw new Error("Gmail is not connected. Connect Gmail to send emails.");
-    }
+    const { withOutboundSend } = await import("@/server/outreach-preflight.server");
+    return withOutboundSend(data.org_id, async () => {
+      const gmailAuth = GMAIL_LOCAL_AUTH;
+      const keys = await gmailKeys();
+      if (!gmailAuth || keys.length === 0) {
+        throw new Error("Gmail is not connected. Connect Gmail to send emails.");
+      }
 
-    // Account protection: caps, cooldown and the 5-minute pacing gap.
-    const { assertCanSend } = await import("@/server/send-guard.server");
-    await assertCanSend(context.supabase, data.org_id);
+      // Account protection: caps, cooldown and the 5-minute pacing gap.
+      const { assertCanSend } = await import("@/server/send-guard.server");
+      await assertCanSend(context.supabase, data.org_id);
+      const { assertLiveLead, assertNotSuppressed } =
+        await import("@/server/outreach-preflight.server");
+      await assertLiveLead(context.supabase, data.org_id, data.lead_id);
+      await assertNotSuppressed(context.supabase, data.org_id, data.to, normEmail(data.to));
 
-    const { pickGmailInbox, sendThroughGmail } = await import("@/server/gmail-send.server");
-    const chosenId = (await pickGmailInbox(data.from_account)) ?? keys[0].id;
+      const { pickGmailInbox, sendThroughGmail } = await import("@/server/gmail-send.server");
+      const chosenId = (await pickGmailInbox(data.from_account)) ?? keys[0].id;
 
-    // Server-side dedupe: if we've already emailed this address on this org and
-    // the caller didn't explicitly ask to resend, refuse. Prevents accidental
-    // duplicate outreach to contacts that own multiple stores.
-    if (!data.force_resend) {
-      const targetNorm = normEmail(data.to);
-      const { data: prior } = await context.supabase
-        .from("activity_logs")
-        .select("id, detail")
-        .eq("org_id", data.org_id)
-        .eq("action", "email_sent")
-        .ilike("detail", `%${targetNorm.split("@")[0]}%${targetNorm.split("@")[1]}%`)
-        .limit(50);
-      const hit = (prior ?? []).some((row) => {
-        const m = (row.detail ?? "").match(/→\s*([^\s]+@[^\s]+)/);
-        if (!m) return false;
-        return normEmail(m[1]) === targetNorm;
+      // Server-side dedupe: if we've already emailed this address on this org and
+      // the caller didn't explicitly ask to resend, refuse. Prevents accidental
+      // duplicate outreach to contacts that own multiple stores.
+      if (!data.force_resend) {
+        const targetNorm = normEmail(data.to);
+        const { data: prior, error } = await context.supabase
+          .from("activity_logs")
+          .select("id, detail")
+          .eq("org_id", data.org_id)
+          .eq("action", "email_sent")
+          .ilike("detail", `%${targetNorm.split("@")[0]}%${targetNorm.split("@")[1]}%`)
+          .limit(50);
+        if (error) throw new Error("Could not verify previous Gmail recipients. Nothing was sent.");
+        const hit = (prior ?? []).some((row) => {
+          const m = (row.detail ?? "").match(/→\s*([^\s]+@[^\s]+)/);
+          if (!m) return false;
+          return normEmail(m[1]) === targetNorm;
+        });
+        if (hit) {
+          throw new Error(`Already emailed ${data.to} before. Use "Resend" to send again.`);
+        }
+      }
+
+      const { messageId } = await sendThroughGmail({
+        accountId: chosenId,
+        to: data.to,
+        subject: data.subject,
+        body: data.body,
       });
-      if (hit) {
-        throw new Error(`Already emailed ${data.to} before. Use "Resend" to send again.`);
+
+      const { supabase, userId } = context;
+      if (data.lead_id) {
+        const patch: { last_contact_at: string; status?: "contacted" } = {
+          last_contact_at: new Date().toISOString(),
+        };
+        // Sending outreach moves an untouched lead into "Contacted".
+        const { data: cur } = await supabase
+          .from("leads")
+          .select("status")
+          .eq("id", data.lead_id)
+          .maybeSingle();
+        if (cur && ["new_lead", "researching", "ready_to_contact"].includes(cur.status)) {
+          patch.status = "contacted";
+        }
+        await supabase.from("leads").update(patch).eq("id", data.lead_id);
       }
-    }
+      await logActivity(supabase, {
+        org_id: data.org_id,
+        lead_id: data.lead_id ?? null,
+        actor_id: userId,
+        action: "email_sent",
+        detail: `${data.subject} → ${data.to}`,
+        metadata: { provider: "gmail", provider_message_id: messageId, from: chosenId },
+      });
+      await supabase.from("email_events").insert({
+        org_id: data.org_id,
+        lead_id: data.lead_id ?? null,
+        provider_message_id: messageId,
+        recipient: normEmail(data.to),
+        event: "sent",
+        detail: data.subject,
+      });
 
-    const { messageId } = await sendThroughGmail({
-      accountId: chosenId,
-      to: data.to,
-      subject: data.subject,
-      body: data.body,
+      return { ok: true as const, from: chosenId };
     });
-
-    const { supabase, userId } = context;
-    if (data.lead_id) {
-      const patch: { last_contact_at: string; status?: "contacted" } = {
-        last_contact_at: new Date().toISOString(),
-      };
-      // Sending outreach moves an untouched lead into "Contacted".
-      const { data: cur } = await supabase
-        .from("leads")
-        .select("status")
-        .eq("id", data.lead_id)
-        .maybeSingle();
-      if (cur && ["new_lead", "researching", "ready_to_contact"].includes(cur.status)) {
-        patch.status = "contacted";
-      }
-      await supabase.from("leads").update(patch).eq("id", data.lead_id);
-    }
-    await logActivity(supabase, {
-      org_id: data.org_id,
-      lead_id: data.lead_id ?? null,
-      actor_id: userId,
-      action: "email_sent",
-      detail: `${data.subject} → ${data.to}`,
-      metadata: { provider: "gmail", provider_message_id: messageId, from: chosenId },
-    });
-    await supabase.from("email_events").insert({
-      org_id: data.org_id,
-      lead_id: data.lead_id ?? null,
-      provider_message_id: messageId,
-      recipient: normEmail(data.to),
-      event: "sent",
-      detail: data.subject,
-    });
-
-    return { ok: true as const, from: chosenId };
   });
 
 // ---- Report per-inbox rate-limit status ----
@@ -767,14 +775,17 @@ export const scanEmailReplies = createServerFn({ method: "POST" })
       const PAGE = 1000;
       for (let i = 0; i < 10; i++) {
         const fromIdx = i * PAGE;
-        const { data: batch } = await supabase
+        const { data: batch, error: leadReadError } = await supabase
           .from("leads")
           .select("id, business_name, email, status, last_contact_at")
+          .eq("org_id", data.org_id)
+          .eq("is_demo", false)
           .is("deleted_at", null)
           .not("email", "is", null)
           .not("last_contact_at", "is", null)
           .order("last_contact_at", { ascending: false })
           .range(fromIdx, fromIdx + PAGE - 1);
+        if (leadReadError) throw new Error("Could not read leads for reply sync. Try again.");
         const rows = ((batch ?? []) as ScanLead[]).filter((l) => l.email);
         leads.push(...rows);
         if (rows.length < PAGE) break;
@@ -828,6 +839,8 @@ export const scanEmailReplies = createServerFn({ method: "POST" })
       const scanStarted = Math.floor(Date.now() / 1000);
       const FIRST_SCAN_DAYS = 60;
       const OVERLAP_SEC = 10 * 60;
+      const pendingCursors: (() => Promise<unknown>)[] = [];
+      let processingFailed = false;
       const MAX_PAGES = 20; // up to 2,000 messages per inbox per scan
 
       for (let ki = 0; ki < keys.length; ki++) {
@@ -944,7 +957,7 @@ export const scanEmailReplies = createServerFn({ method: "POST" })
           if (r.complete) state.gap = undefined;
           else if (r.doneDownTo !== null) state.gap.hi = r.doneDownTo;
         }
-        await setSetting(cursorKey, JSON.stringify(state));
+        pendingCursors.push(() => setSetting(cursorKey, JSON.stringify(state)));
       }
 
       // Match bounced addresses back to leads and flip status.
@@ -954,11 +967,14 @@ export const scanEmailReplies = createServerFn({ method: "POST" })
         const emailList = Array.from(bouncedEmails);
         for (let i = 0; i < emailList.length; i += 200) {
           const slice = emailList.slice(i, i + 200);
-          const { data: matched } = await supabase
+          const { data: matched, error: bounceReadError } = await supabase
             .from("leads")
             .select("id, business_name, email, status, org_id")
             .in("email", slice)
+            .eq("org_id", data.org_id)
+            .eq("is_demo", false)
             .is("deleted_at", null);
+          if (bounceReadError) throw new Error("Could not match bounces. Reply scan will retry.");
           for (const l of (matched ?? []) as {
             id: string;
             business_name: string;
@@ -967,7 +983,11 @@ export const scanEmailReplies = createServerFn({ method: "POST" })
             org_id: string;
           }[]) {
             if (l.status === "customer" || l.status === "bounced") continue;
-            await supabase.from("leads").update({ status: "bounced" }).eq("id", l.id);
+            const { error: bounceError } = await supabase
+              .from("leads")
+              .update({ status: "bounced" })
+              .eq("id", l.id);
+            if (bounceError) throw new Error("Could not save a bounce. Reply scan will retry.");
             await logActivity(supabase, {
               org_id: l.org_id,
               lead_id: l.id,
@@ -987,7 +1007,7 @@ export const scanEmailReplies = createServerFn({ method: "POST" })
       let autoReplies = 0;
 
       for (const lead of leads) {
-        if (nowBounced.has(lead.id) || lead.status === "bounced" || ignored.has(lead.id)) continue;
+        if (nowBounced.has(lead.id) || lead.status === "bounced") continue;
 
         const found = latestByEmail.get((lead.email as string).trim().toLowerCase());
         if (!found) continue;
@@ -1005,7 +1025,8 @@ export const scanEmailReplies = createServerFn({ method: "POST" })
               },
             },
           );
-          if (mr.ok) {
+          if (!mr.ok) throw new Error("Unable to read the message.");
+          {
             const mj = (await mr.json()) as {
               snippet?: string;
               payload?: unknown;
@@ -1027,14 +1048,16 @@ export const scanEmailReplies = createServerFn({ method: "POST" })
             }
           }
         } catch {
-          // negotiation detection is best-effort
+          // Without the body we cannot safely distinguish opt-outs or auto-replies.
+          processingFailed = true;
+          continue;
         }
 
         if (unsubscribeAsked) {
           // CAN-SPAM: honor "unsubscribe" replies (the desktop app's emails ask
           // recipients to reply instead of clicking a web link).
           const { normEmail } = await import("@/server/mailgun.server");
-          await supabase.from("email_suppressions").upsert(
+          const { error: suppressionError } = await supabase.from("email_suppressions").upsert(
             {
               org_id: data.org_id,
               email: normEmail(lead.email as string),
@@ -1043,6 +1066,8 @@ export const scanEmailReplies = createServerFn({ method: "POST" })
             },
             { onConflict: "org_id,email" },
           );
+          if (suppressionError)
+            throw new Error("Could not save an unsubscribe request. Reply scan will retry.");
           await logActivity(supabase, {
             org_id: data.org_id,
             lead_id: lead.id,
@@ -1053,6 +1078,8 @@ export const scanEmailReplies = createServerFn({ method: "POST" })
           continue;
         }
 
+        if (ignored.has(lead.id)) continue;
+
         if (autoReply) {
           autoReplies++;
           // Undo a previous false advance: if this lead was moved to
@@ -1062,7 +1089,12 @@ export const scanEmailReplies = createServerFn({ method: "POST" })
             !handled.has(lead.id) &&
             (lead.status === "replied" || lead.status === "negotiating")
           ) {
-            await supabase.from("leads").update({ status: "contacted" }).eq("id", lead.id);
+            const { error: autoReplyError } = await supabase
+              .from("leads")
+              .update({ status: "contacted" })
+              .eq("id", lead.id);
+            if (autoReplyError)
+              throw new Error("Could not save an auto-reply correction. Reply scan will retry.");
             await logActivity(supabase, {
               org_id: data.org_id,
               lead_id: lead.id,
@@ -1088,13 +1120,14 @@ export const scanEmailReplies = createServerFn({ method: "POST" })
         }
 
         if (newStatus) {
-          await supabase
+          const { error: replyUpdateError } = await supabase
             .from("leads")
             .update({
               status: newStatus as "replied" | "negotiating",
               last_contact_at: found.when ?? new Date().toISOString(),
             })
             .eq("id", lead.id);
+          if (replyUpdateError) throw new Error("Could not save a reply. Reply scan will retry.");
 
           await logActivity(supabase, {
             org_id: data.org_id,
@@ -1116,6 +1149,10 @@ export const scanEmailReplies = createServerFn({ method: "POST" })
           when: found.when,
           moved: !!newStatus,
         });
+      }
+
+      if (!processingFailed) {
+        for (const saveCursor of pendingCursors) await saveCursor();
       }
 
       return {

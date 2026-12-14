@@ -89,7 +89,9 @@ describe("workspace import", () => {
     const count = async () =>
       (await db.query<{ n: number }>("SELECT count(*)::int AS n FROM public.affiliates")).rows[0].n;
     // A file from a version without affiliates must not wipe them.
-    await importBundle(parseBundle({ format: "highgrow-export", version: 1, tables: {} }));
+    const older = { ...out, tables: { ...out.tables } };
+    delete older.tables.affiliates;
+    await importBundle(parseBundle(older));
     expect(await count()).toBe(1);
     await importBundle(parseBundle(JSON.parse(JSON.stringify(out))));
     expect(await count()).toBe(1);
@@ -97,6 +99,25 @@ describe("workspace import", () => {
 
   it("refuses files that aren't exports", async () => {
     const { parseBundle } = await import("./import.server");
-    expect(() => parseBundle({ hello: 1 })).toThrow(/isn't a Highgrow export/);
+    expect(() => parseBundle({ hello: 1 })).toThrow(/isn't a complete Highgrow export/);
+  });
+
+  it("keeps live leads when a damaged, empty or unrelated export is refused", async () => {
+    const { importBundle, exportBundle, parseBundle } = await import("./import.server");
+    const before = await exportBundle();
+    expect(before.tables.leads?.some((row) => row.id === LEAD)).toBe(true);
+    const base = { format: "highgrow-export" as const, version: 1 as const };
+    for (const tables of [null, [], {}, { not_a_table: [] }, { leads: [null] }]) {
+      expect(() => parseBundle({ ...base, tables })).toThrow();
+    }
+    expect(() =>
+      parseBundle({
+        ...base,
+        organization: { id: SRC_ORG },
+        tables: { leads: [{ org_id: OTHER_ORG }] },
+      }),
+    ).toThrow(/None of the leads/);
+    await expect(importBundle({ ...base, tables: { leads: [] } })).rejects.toThrow(/empty export/);
+    expect((await exportBundle()).tables.leads).toEqual(before.tables.leads);
   });
 });

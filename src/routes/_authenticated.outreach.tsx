@@ -117,13 +117,14 @@ function ScopedOutreachPage({ scope }: { scope: BrowserScope }) {
   const fetchActivity = useServerFn(getOutreachActivity);
 
   const {
-    data: leads,
+    data: leadRows,
     isLoading,
     isError: leadsError,
   } = useQuery({
     queryKey: ["leads", scope.userId, scope.orgId],
     queryFn: () => fetchLeads(),
   });
+  const leads = useMemo(() => leadRows?.filter((lead) => lead.is_demo === false), [leadRows]);
   const { data: context, isError: contextError } = useQuery({
     queryKey: ["my-context", scope.userId],
     queryFn: () => fetchContext(),

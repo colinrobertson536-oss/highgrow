@@ -51,16 +51,42 @@ export type ImportSummary = {
 
 export function parseBundle(raw: unknown): ImportBundle {
   const b = raw as Partial<ImportBundle> | null;
-  if (!b || b.format !== "highgrow-export" || b.version !== 1 || typeof b.tables !== "object")
-    throw new Error("This file isn't a Highgrow export.");
-  for (const [t, rows] of Object.entries(b.tables ?? {})) {
-    if (!Array.isArray(rows)) throw new Error(`The export's ${t} section is damaged.`);
+  if (
+    !b ||
+    b.format !== "highgrow-export" ||
+    b.version !== 1 ||
+    !b.tables ||
+    typeof b.tables !== "object" ||
+    Array.isArray(b.tables)
+  ) {
+    throw new Error("This file isn't a complete Highgrow export.");
+  }
+  const leads = b.tables.leads;
+  if (!Object.hasOwn(b.tables, "leads") || !Array.isArray(leads)) {
+    throw new Error("The export has no leads section. Nothing was replaced.");
+  }
+  for (const [table, rows] of Object.entries(b.tables)) {
+    if (
+      !Array.isArray(rows) ||
+      rows.some((row) => !row || typeof row !== "object" || Array.isArray(row))
+    ) {
+      throw new Error("The export's " + table + " section is damaged.");
+    }
+  }
+  const sourceOrg = b.organization?.id;
+  if (
+    sourceOrg &&
+    leads.length > 0 &&
+    leads.every((row) => row.org_id && row.org_id !== sourceOrg)
+  ) {
+    throw new Error("None of the leads belong to the export workspace. Nothing was replaced.");
   }
   return b as ImportBundle;
 }
 
 /** Replace this install's workspace data with the bundle's. Runs in one transaction. */
 export async function importBundle(bundle: ImportBundle): Promise<ImportSummary> {
+  parseBundle(bundle);
   const { db } = await getDb();
   const org = await db.query<{ org_id: string }>(
     "SELECT org_id FROM public.organization_members WHERE user_id = $1 ORDER BY created_at LIMIT 1",
@@ -86,7 +112,18 @@ export async function importBundle(bundle: ImportBundle): Promise<ImportSummary>
   }
 
   await db.transaction(async (tx) => {
-    // Clear the current workspace (demo data) children-first.
+    if (bundle.tables.leads?.length === 0) {
+      const existing = await tx.query(
+        "SELECT id FROM public.leads WHERE org_id = $1 AND is_demo IS NOT TRUE LIMIT 1",
+        [localOrg],
+      );
+      if (existing.rows.length > 0) {
+        throw new Error(
+          "An empty export cannot replace a workspace with real leads. Nothing was replaced.",
+        );
+      }
+    }
+    // Replace the current workspace children-first only after validation.
     for (const t of [...IMPORT_TABLES].reverse()) {
       if (KEEP_IF_ABSENT.has(t) && !bundle.tables[t]) continue;
       await tx.query(`DELETE FROM public."${t}" WHERE org_id = $1`, [localOrg]);

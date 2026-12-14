@@ -27,3 +27,29 @@ export function pickAsset(assets, platform = process.platform, arch = process.ar
   }
   return null;
 }
+
+/** Only assets published for this exact repo with a GitHub SHA-256 digest are auto-installed. */
+export function verifiedReleaseAsset(asset, repository) {
+  if (!asset || typeof asset.name !== "string" || !/^[A-Za-z0-9._-]+\.(exe|zip)$/i.test(asset.name))
+    return null;
+  const digest = typeof asset.digest === "string" && /^sha256:([a-f0-9]{64})$/i.exec(asset.digest);
+  if (!digest) return null;
+  try {
+    const url = new URL(asset.browser_download_url);
+    if (
+      url.origin !== "https://github.com" ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash
+    )
+      return null;
+    const prefix = "/" + repository + "/releases/download/";
+    if (!url.pathname.startsWith(prefix)) return null;
+    const parts = url.pathname.slice(prefix.length).split("/");
+    if (parts.length !== 2 || !parts[0] || decodeURIComponent(parts[1]) !== asset.name) return null;
+    return digest[1].toLowerCase();
+  } catch {
+    return null;
+  }
+}
