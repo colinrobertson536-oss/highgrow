@@ -75,6 +75,26 @@ describe("workspace import", () => {
     expect(again.counts.leads).toBe(1);
   });
 
+  it("backs up affiliates and keeps them when a file has none", async () => {
+    const { importBundle, exportBundle, parseBundle } = await import("./import.server");
+    const { getDb } = await import("@/server/db/pglite.server");
+    const { db } = await getDb();
+    await db.query(
+      `INSERT INTO public.affiliates (org_id, name, profile_url, commission_rate)
+       SELECT id, 'Sam Seller', 'https://instagram.com/sam', 15 FROM public.organizations LIMIT 1`,
+    );
+    const out = await exportBundle();
+    expect(out.tables.affiliates).toHaveLength(1);
+
+    const count = async () =>
+      (await db.query<{ n: number }>("SELECT count(*)::int AS n FROM public.affiliates")).rows[0].n;
+    // A file from a version without affiliates must not wipe them.
+    await importBundle(parseBundle({ format: "highgrow-export", version: 1, tables: {} }));
+    expect(await count()).toBe(1);
+    await importBundle(parseBundle(JSON.parse(JSON.stringify(out))));
+    expect(await count()).toBe(1);
+  });
+
   it("refuses files that aren't exports", async () => {
     const { parseBundle } = await import("./import.server");
     expect(() => parseBundle({ hello: 1 })).toThrow(/isn't a Highgrow export/);

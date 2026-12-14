@@ -244,6 +244,61 @@ export type Database = {
           },
         ];
       };
+      affiliates: {
+        Row: {
+          commission_rate: number | null;
+          created_at: string;
+          created_by: string | null;
+          description: string | null;
+          discount_code: string | null;
+          email: string | null;
+          followers: number | null;
+          handle: string | null;
+          id: string;
+          link_check: string;
+          link_checked_at: string | null;
+          name: string;
+          org_id: string;
+          platform: string | null;
+          profile_url: string;
+          status: string;
+          updated_at: string;
+        };
+        Insert: {
+          commission_rate?: number | null;
+          created_at?: string;
+          created_by?: string | null;
+          description?: string | null;
+          discount_code?: string | null;
+          email?: string | null;
+          followers?: number | null;
+          handle?: string | null;
+          id?: string;
+          link_check?: string;
+          link_checked_at?: string | null;
+          name: string;
+          org_id: string;
+          platform?: string | null;
+          profile_url: string;
+          status?: string;
+          updated_at?: string;
+        };
+        Update: {
+          commission_rate?: number | null;
+          description?: string | null;
+          discount_code?: string | null;
+          email?: string | null;
+          followers?: number | null;
+          handle?: string | null;
+          link_check?: string;
+          link_checked_at?: string | null;
+          name?: string;
+          platform?: string | null;
+          profile_url?: string;
+          status?: string;
+        };
+        Relationships: [];
+      };
       discovered_creators: {
         Row: {
           avatar_url: string | null;

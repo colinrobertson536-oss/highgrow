@@ -16,6 +16,7 @@ import {
   Send,
   Check,
   X,
+  Handshake,
 } from "lucide-react";
 import {
   discoverIndustryLeaders,
@@ -63,6 +64,7 @@ export const Route = createFileRoute("/_authenticated/social")({
 });
 
 import { CreatorCard, platformSearchUrl } from "@/components/app/social/creator-cards";
+import { AffiliatesSection } from "@/components/app/social/affiliates";
 
 function SocialPage() {
   const fetchContext = useServerFn(getMyContext);
@@ -101,6 +103,9 @@ function SocialPage() {
           <TabsTrigger value="discover" className="gap-1.5">
             <Sparkles className="h-4 w-4" /> Discover
           </TabsTrigger>
+          <TabsTrigger value="affiliates" className="gap-1.5">
+            <Handshake className="h-4 w-4" /> Affiliates
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="discover" className="mt-4">
@@ -108,6 +113,9 @@ function SocialPage() {
         </TabsContent>
         <TabsContent value="leaders" className="mt-4">
           <LeadersSection orgId={orgId} />
+        </TabsContent>
+        <TabsContent value="affiliates" className="mt-4">
+          <AffiliatesSection orgId={orgId} />
         </TabsContent>
       </Tabs>
     </div>

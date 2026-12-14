@@ -134,7 +134,7 @@ function cleanUrl(v: unknown): string | null {
 }
 
 // Turn one AI row into a DiscoveredCreator.
-function normalizeAiRow(raw: Record<string, unknown>): DiscoveredCreator | null {
+export function normalizeAiRow(raw: Record<string, unknown>): DiscoveredCreator | null {
   const name = String(raw.name ?? "").trim();
   if (!name || name.length > 120) return null;
 
@@ -228,21 +228,21 @@ async function aiCreatorList(
   return out;
 }
 
-const CREATOR_SYSTEM =
+export const CREATOR_SYSTEM =
   "You are a cannabis-industry research assistant with broad knowledge of public social media personalities. " +
   "You only list real, publicly known people or channels — never invented ones. " +
   "Only include a profile_url or social URL when you are confident it is the person's real, official account. " +
   "A wrong URL that belongs to a different user is much worse than no URL — when unsure, leave the URL empty and give just the platform and handle. " +
   "Reply with ONLY a JSON array, no prose, no markdown fences.";
 
-const CREATOR_SHAPE =
+export const CREATOR_SHAPE =
   'Each array item: {"name": string, "handle": string, "platform": "TikTok"|"Instagram"|"YouTube"|"X"|"LinkedIn", ' +
   '"profile_url": string (full https URL to the profile), "followers": string (e.g. "480K"), ' +
   '"description": string (one short line on their niche and why they fit a smoking-accessory brand), ' +
   '"email": string ("" if unknown — never guess), ' +
   '"socials": {"tiktok"?: string, "instagram"?: string, "youtube"?: string, "twitter"?: string, "linkedin"?: string}}';
 
-function dedupeCreators(list: DiscoveredCreator[]): DiscoveredCreator[] {
+export function dedupeCreators(list: DiscoveredCreator[]): DiscoveredCreator[] {
   const seen = new Set<string>();
   return list.filter((c) => {
     const handleKey = c.handle ? `${c.platform ?? ""}:${c.handle.toLowerCase()}` : null;

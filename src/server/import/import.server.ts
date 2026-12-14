@@ -27,7 +27,10 @@ export const IMPORT_TABLES = [
   "social_collaborators",
   "creator_interactions",
   "discovered_creators",
+  "affiliates",
 ] as const;
+// Added after the first export format: a file without them leaves them alone.
+const KEEP_IF_ABSENT = new Set<ImportTable>(["affiliates"]);
 export type ImportTable = (typeof IMPORT_TABLES)[number];
 
 const USER_COLUMNS = new Set(["created_by", "actor_id"]);
@@ -85,6 +88,7 @@ export async function importBundle(bundle: ImportBundle): Promise<ImportSummary>
   await db.transaction(async (tx) => {
     // Clear the current workspace (demo data) children-first.
     for (const t of [...IMPORT_TABLES].reverse()) {
+      if (KEEP_IF_ABSENT.has(t) && !bundle.tables[t]) continue;
       await tx.query(`DELETE FROM public."${t}" WHERE org_id = $1`, [localOrg]);
     }
 
